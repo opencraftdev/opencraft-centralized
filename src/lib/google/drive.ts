@@ -268,3 +268,26 @@ export async function openContent(
   if (!res.ok && res.status !== 206) await fail(res, "download");
   return { res, pdf: false };
 }
+
+// Plain-text export of a Google-native file (MCP drive_read, docs/CONNECT.md): Docs/Slides → text, Sheets → CSV.
+export async function exportText(id: string, mimeType: string, db: SupabaseClient = admin()): Promise<string> {
+  const to = mimeType === "application/vnd.google-apps.spreadsheet" ? "text/csv" : "text/plain";
+  const res = await gfetch(`${API}/files/${encodeURIComponent(id)}/export?mimeType=${encodeURIComponent(to)}`, { db });
+  if (!res.ok) await fail(res, "export");
+  return res.text();
+}
+
+// Server-side upload of small files (MCP drive_upload): resumable session + one PUT. Returns Google metadata.
+export async function uploadBytes(args: {
+  name: string;
+  mimeType: string;
+  parentId: string;
+  bytes: Uint8Array;
+  origin: string;
+}): Promise<{ id: string; size?: string; modifiedTime?: string }> {
+  const url = await createResumableUpload({ name: args.name, mimeType: args.mimeType, parentId: args.parentId, origin: args.origin, size: args.bytes.byteLength });
+  const put = await fetch(url, { method: "PUT", headers: { "content-type": args.mimeType }, body: Buffer.from(args.bytes), cache: "no-store" });
+  const g = (await put.json().catch(() => ({}))) as { id?: string; size?: string; modifiedTime?: string };
+  if (!put.ok || !g.id) throw new GoogleDriveError(`Google Drive upload: ${put.status}`, put.status);
+  return g as { id: string; size?: string; modifiedTime?: string };
+}

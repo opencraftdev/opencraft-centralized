@@ -23,6 +23,18 @@ const nextConfig: NextConfig = {
     return config;
   },
 
+  // OAuth / MCP discovery (docs/CONNECT.md). Path-suffixed forms (RFC 8414 / RFC 9728) map to the same document.
+  async rewrites() {
+    return [
+      { source: "/.well-known/oauth-authorization-server", destination: "/api/oauth/metadata/server" },
+      { source: "/.well-known/oauth-authorization-server/:path*", destination: "/api/oauth/metadata/server" },
+      { source: "/.well-known/openid-configuration", destination: "/api/oauth/metadata/server" },
+      { source: "/.well-known/openid-configuration/:path*", destination: "/api/oauth/metadata/server" },
+      { source: "/.well-known/oauth-protected-resource", destination: "/api/oauth/metadata/resource" },
+      { source: "/.well-known/oauth-protected-resource/:path*", destination: "/api/oauth/metadata/resource" },
+    ];
+  },
+
   async headers() {
     return [
       {

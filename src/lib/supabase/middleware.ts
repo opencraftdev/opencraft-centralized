@@ -5,7 +5,17 @@ import { NextResponse, type NextRequest } from "next/server";
 // /auth/callback are the Google sign-in flow (docs/DRIVE.md → "Login: Google only").
 // /api/ingest/* is called by agents (no browser session) and authenticates itself with a per-agent Bearer key.
 const isPublicPath = (p: string) =>
-  p === "/privacy" || p.startsWith("/t/") || p === "/login" || p.startsWith("/login/") || p === "/auth/callback" || p.startsWith("/api/ingest/");
+  p === "/privacy" ||
+  p.startsWith("/t/") ||
+  p === "/login" ||
+  p.startsWith("/login/") ||
+  p === "/auth/callback" ||
+  p.startsWith("/api/ingest/") ||
+  // Connect (docs/CONNECT.md): the MCP server + its OAuth endpoints authenticate with our own Bearer tokens.
+  // /oauth/authorize is NOT public: it needs the dashboard login (and comes back here via ?next=).
+  p === "/api/mcp" ||
+  p.startsWith("/api/oauth/") ||
+  p.startsWith("/.well-known/");
 
 // Allowlist verdict per email, cached briefly per server instance so a page load does not cost an
 // extra round trip per request. RLS (is_allowed_user()) is the real guard; this only signs blocked

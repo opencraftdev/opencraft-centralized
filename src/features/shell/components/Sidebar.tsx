@@ -14,7 +14,7 @@ import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import { EASE_OUT_CSS, SPRING } from "@/components/ui/motion";
 import { NavLinkLoading } from "./loading-context";
-import { ChatIcon, DocsIcon, FinanceIcon, ScrapersIcon, SkillsIcon, TasksIcon } from "./NavIcons";
+import { ChatIcon, ConnectIcon, DocsIcon, FinanceIcon, ScrapersIcon, SkillsIcon, TasksIcon } from "./NavIcons";
 
 export const SIDEBAR_WIDTH = 280; // upper bound; the open sidebar hugs its widest row (see useHugWidth)
 export const SIDEBAR_MINI_WIDTH = 72;
@@ -34,6 +34,7 @@ const sections: { title: string; items: NavItem[] }[] = [
     items: [
       { href: "/chat", label: "Chat AI", icon: <ChatIcon /> },
       { href: "/skills", label: "Skills AI", icon: <SkillsIcon /> },
+      { href: "/connect", label: "Connect", icon: <ConnectIcon /> },
     ],
   },
   {

@@ -60,3 +60,13 @@ export const ScrapersIcon = (p: P) => (
     <path className="ic-a" d="M18.4 17.2l3.3 3.3a1.2 1.2 0 0 1-1.7 1.7l-3.3-3.3z" />
   </Svg>
 );
+
+export const ConnectIcon = (p: P) => (
+  <Svg {...p}>
+    <rect className="ic-a" x="7.6" y="1.5" width="2.6" height="6" rx="1.3" />
+    <rect className="ic-a" x="13.8" y="1.5" width="2.6" height="6" rx="1.3" />
+    <path className="ic-b" d="M5.5 6.5h13a1 1 0 0 1 1 1V10a7.5 7.5 0 0 1-15 0V7.5a1 1 0 0 1 1-1z" />
+    <rect className="ic-a" x="10.7" y="16" width="2.6" height="6.5" rx="1.3" />
+    <path className="ic-a" d="M12.9 8.6 9.6 12.4h2.2l-.7 3 3.3-3.8h-2.2z" />
+  </Svg>
+);
