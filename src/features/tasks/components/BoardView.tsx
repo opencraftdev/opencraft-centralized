@@ -159,7 +159,8 @@ function DropLine({ edge }: { edge: "top" | "bottom" }) {
   );
 }
 
-function Card({ task: t, ctx, dragging, onDragStart, onDragEnd }: { task: Task; ctx: TasksCtx; dragging: boolean; onDragStart: () => void; onDragEnd: () => void }) {
+/** A board card. Without onDragStart it is click-only (the guest board, docs/TASKS.md → "Tamu task"). */
+export function Card({ task: t, ctx, dragging = false, onDragStart, onDragEnd }: { task: Task; ctx: TasksCtx; dragging?: boolean; onDragStart?: () => void; onDragEnd?: () => void }) {
   const subs = ctx.childrenOf.get(t.id) ?? [];
   const done = subs.filter((x) => x.status === "done").length;
   const isDone = t.status === "done";
@@ -169,8 +170,9 @@ function Card({ task: t, ctx, dragging, onDragStart, onDragEnd }: { task: Task; 
     <Box
       component="button"
       type="button"
-      draggable
+      draggable={!!onDragStart}
       onDragStart={(e) => {
+        if (!onDragStart) return;
         e.dataTransfer.effectAllowed = "move";
         e.dataTransfer.setData("text/plain", t.id);
         onDragStart();
@@ -186,7 +188,7 @@ function Card({ task: t, ctx, dragging, onDragStart, onDragEnd }: { task: Task; 
         borderRadius: "12px",
         p: 0,
         overflow: "hidden",
-        cursor: "grab",
+        cursor: onDragStart ? "grab" : "pointer",
         opacity: dragging ? 0.4 : 1,
         display: "flex",
         flexDirection: "column",

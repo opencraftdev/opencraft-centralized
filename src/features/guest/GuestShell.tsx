@@ -33,7 +33,7 @@ export function GuestShell({ email, children }: { email: string; children: React
           Keluar
         </Button>
       </Box>
-      <Box component="main" sx={{ maxWidth: 880, mx: "auto", px: { xs: 1.5, sm: 3 }, pb: 6 }}>
+      <Box component="main" sx={{ maxWidth: 1240, mx: "auto", px: { xs: 1.5, sm: 3 }, pb: 6 }}>
         {children}
       </Box>
     </Box>

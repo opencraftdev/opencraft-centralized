@@ -1,0 +1,98 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import Box from "@mui/material/Box";
+import CircularProgress from "@mui/material/CircularProgress";
+import Typography from "@mui/material/Typography";
+import { createClient } from "@/lib/supabase/client";
+import { Card } from "@/features/tasks/components/BoardView";
+import type { TasksCtx } from "@/features/tasks/components/TasksApp";
+import { STATUSES, type Member, type Project, type Task } from "@/features/tasks/types";
+
+// The guest's home (docs/TASKS.md → "Tamu task"): the tasks shared with them as a board, read-only.
+// Click a card to open the task. Data from guest_board(), which only returns the caller's shared tasks.
+
+type BoardTask = Task & { checklist_total: number; checklist_done: number; comment_count: number };
+type Board = { tasks: BoardTask[]; members: Member[]; projects: Project[] };
+
+export function GuestBoard() {
+  const router = useRouter();
+  const [data, setData] = useState<Board | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    void Promise.resolve(createClient().rpc("guest_board")).then(({ data: d, error }) => {
+      if (error) setFailed(true);
+      else setData(d as Board);
+    });
+  }, []);
+
+  const ctx = useMemo<TasksCtx | null>(() => {
+    if (!data) return null;
+    const members = data.members.map((m) => ({ ...m, email: null, goal: "", sort: 0, active: true }) as Member);
+    const tasks = data.tasks.map((t) => ({ ...t, helper_ids: t.helper_ids ?? [] }));
+    // the card only needs how many checklist items there are and how many are done
+    const childrenOf = new Map(tasks.map((t) => [t.id, Array.from({ length: t.checklist_total }, (_, i) => ({ status: i < t.checklist_done ? "done" : "todo" }) as Task)]));
+    const comments = new Map(tasks.map((t) => [t.id, t.comment_count]));
+    const none = () => {};
+    return {
+      members,
+      memberById: new Map(members.map((m) => [m.id, m])),
+      projects: data.projects,
+      projectById: new Map(data.projects.map((p) => [p.id, p])),
+      all: tasks,
+      childrenOf,
+      visible: () => true,
+      open: (t) => router.push(`/guest/${t.id}`),
+      create: none,
+      patch: none,
+      openTeam: none,
+      commentCount: (id) => comments.get(id) ?? 0,
+      commentTotal: (id) => comments.get(id) ?? 0,
+    };
+  }, [data, router]);
+
+  return (
+    <Box sx={{ bgcolor: "#fff", borderRadius: "24px", mt: 1, overflow: "hidden" }}>
+      <Box sx={{ px: { xs: 2.5, sm: 3 }, pt: 3, pb: 2.5, borderBottom: "1px solid #EEF0F3" }}>
+        <Typography component="h1" sx={{ fontSize: "1.5rem", fontWeight: 400 }}>
+          Task kamu
+        </Typography>
+        <Typography sx={{ fontSize: "0.875rem", color: "#444746", mt: 0.25 }}>Task yang dibagikan ke kamu oleh tim OpenCraft.</Typography>
+      </Box>
+      {failed ? (
+        <Typography sx={{ fontSize: "0.875rem", color: "#5F6368", p: 3 }}>Task kamu belum bisa dimuat. Muat ulang halaman ini.</Typography>
+      ) : !data || !ctx ? (
+        <Box sx={{ display: "grid", placeItems: "center", py: 8 }}>
+          <CircularProgress size={26} />
+        </Box>
+      ) : data.tasks.length === 0 ? (
+        <Typography sx={{ fontSize: "0.875rem", color: "#5F6368", p: 3 }}>
+          Belum ada task yang dibagikan ke akun ini. Minta admin OpenCraft mengundang email kamu ke task-nya.
+        </Typography>
+      ) : (
+        <Box sx={{ display: "flex", gap: 1.5, overflowX: "auto", p: 2, alignItems: "flex-start" }}>
+          {STATUSES.map((s) => {
+            const list = ctx.all.filter((t) => t.status === s.value);
+            return (
+              <Box key={s.value} sx={{ flex: "1 0 240px", maxWidth: 300, bgcolor: "#F4F6F9", border: "1px solid #E6E9EE", borderRadius: "16px", p: 1 }}>
+                <Box sx={{ display: "flex", alignItems: "center", gap: 0.75, px: 0.75, pt: 0.5, pb: 1 }}>
+                  <Box sx={{ width: 10, height: 10, borderRadius: "50%", bgcolor: s.dot }} />
+                  <Typography sx={{ fontSize: "0.875rem", fontWeight: 600 }}>{s.label}</Typography>
+                  <Typography sx={{ fontSize: "0.875rem", color: "#5F6368" }}>{list.length}</Typography>
+                </Box>
+                <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
+                  {list.map((t) => (
+                    <Card key={t.id} task={t} ctx={ctx} />
+                  ))}
+                  {list.length === 0 && <Typography sx={{ fontSize: "0.75rem", color: "#80868B", px: 0.75, pb: 0.5 }}>Belum ada</Typography>}
+                </Box>
+              </Box>
+            );
+          })}
+        </Box>
+      )}
+    </Box>
+  );
+}

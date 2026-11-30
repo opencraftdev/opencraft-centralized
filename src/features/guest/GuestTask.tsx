@@ -219,7 +219,7 @@ export function GuestTask({ id }: { id: string }) {
   const noop = () => {};
 
   return (
-    <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "minmax(0, 1fr) 340px" }, gap: 1.5, alignItems: "start", mt: 1 }}>
+    <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "minmax(0, 1fr) 360px" }, gap: 1.5, alignItems: "start", mt: 1, maxWidth: 1000, mx: "auto" }}>
       {/* the task */}
       <Box sx={{ bgcolor: "#fff", borderRadius: "24px", p: { xs: 2.5, sm: 3.5 }, minWidth: 0 }}>
         <Box component={Link} href="/guest" sx={{ display: "inline-flex", alignItems: "center", gap: 0.5, color: "#5F6368", fontSize: "0.75rem", textDecoration: "none", mb: 1.5, "&:hover": { color: "#0B57D0" } }}>

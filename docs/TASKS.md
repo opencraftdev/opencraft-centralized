@@ -73,7 +73,8 @@ People outside the team can be given access to **one or more specific tasks**, a
   classifies the login as `member` / `guest` / `none` (`src/lib/auth/guest.ts`). A guest may only open `/guest`,
   `/guest/<taskId>`, `/t/<slug>` and `/api/drive/files/<id>/content`; any other page redirects to `/guest`,
   any other API answers 403.
-- **What a guest sees:** `/guest` lists their tasks (straight to the task when there is one). `/guest/<taskId>`
+- **What a guest sees:** `/guest` is a read-only board of their shared tasks (`guest_board()`, migration 040: same
+  cards as the team board; click opens the task). `/guest/<taskId>`
   shows title, project, status, deadline, PIC, brief, checklist (read-only), the task's files, and the Diskusi.
   They can post messages with file attachments (migration 038), @-tag teammates (migration 039; the teammate
   gets the usual "menandai kamu" notification, no Chat Tim card since Chat Tim is team-only) and delete their own. Team names and photos are
