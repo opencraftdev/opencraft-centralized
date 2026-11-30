@@ -95,6 +95,8 @@ People outside the team can be given access to **one or more specific tasks**, a
   `{task_id, draft: true}` only if Google says it was just created in that folder and the dashboard doesn't have it
   yet (so an existing Google file can't be attached by id). `guest_add_comment` keeps `[[file:id]]` blocks only for
   this task's draft files and links them to the message (`comment_id`); other file blocks are dropped.
+- **Where guests show:** a task's invited guests appear (purple initial avatar) in "Dibantu oleh" (display only, not
+  in `helper_ids`), in the Diskusi header avatars and next to the people on its board card, for team and guests.
 - **Tagging guests:** `@[name](guest:<task_guests.id>)`. In a shared task's Diskusi the "@" list has a "Tamu" group
   (team and guests). A trigger on `task_comments` turns a guest tag into plain "@name" in any task that guest isn't
   invited to. Guests get no notifications (no email/inbox for them yet); the tag shows in the Diskusi.

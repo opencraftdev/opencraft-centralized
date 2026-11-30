@@ -52,7 +52,7 @@ import { addComment as teamAddComment, createTask, deleteComment as teamDeleteCo
 import { picsOf, projectsOf, type Task, type TaskComment, type TaskInput } from "../types";
 import { PRIORITIES, STATUSES } from "../types";
 import type { TasksCtx } from "./TasksApp";
-import { CommentCount, DueChip, MemberAvatar } from "./bits";
+import { CommentCount, DueChip, GuestAvatar, MemberAvatar } from "./bits";
 import { PROJECT_COLORS } from "./TeamDialog";
 import { AttachmentGrid, AttachPicker, DropZone } from "./Attachments";
 import { GuestsDialog, useIsAdmin } from "./GuestsDialog";
@@ -128,7 +128,7 @@ export interface GuestTaskApi {
 async function teamListGuests(taskId: string): Promise<GuestOption[]> {
   const { data, error } = await createClient().from("task_guests").select("id, email").eq("task_id", taskId).order("created_at");
   if (error) return [];
-  return ((data ?? []) as { id: string; email: string }[]).map((g) => ({ id: g.id, label: g.email.split("@")[0], sub: `Tamu · ${g.email}` }));
+  return ((data ?? []) as { id: string; email: string }[]).map((g) => ({ id: g.id, label: g.email.split("@")[0], sub: `Tamu · ${g.email}`, email: g.email }));
 }
 
 export function TaskDialog({
@@ -597,7 +597,7 @@ export function TaskDialog({
           <Typography sx={{ fontSize: "0.8125rem", color: "#5F6368", pl: 1 }}>{live ? "Detail task" : "Task baru"}</Typography>
         )}
         <Box sx={{ flex: 1 }} />
-        {live && !ro && <ShareTask task={live} ctx={ctx} />}
+        {live && !ro && <ShareTask task={live} ctx={ctx} onGuests={() => void listGuests(live.id).then(setGuests).catch(() => {})} />}
         <IconButton onClick={close} aria-label="Tutup">
           <CloseRounded />
         </IconButton>
@@ -701,18 +701,28 @@ export function TaskDialog({
                     onChange={(e) => set("helper_ids", (typeof e.target.value === "string" ? e.target.value.split(",") : e.target.value).filter((id) => !pics.includes(id)))}
                     variant="standard" input={<InputBase />}
                     renderValue={(ids) =>
-                      ids.length === 0 ? (
+                      ids.length === 0 && guests.length === 0 ? (
                         <Box component="span" sx={{ color: "#80868B" }}>+ Tambah</Box>
                       ) : (
-                        ids.map((id) => (
-                          <Box key={id} component="span" sx={{ display: "inline-flex", alignItems: "center", gap: 0.5 }}>
-                            <MemberAvatar member={ctx.memberById.get(id)} size={20} />
-                            {ctx.memberById.get(id)?.name}
-                          </Box>
-                        ))
+                        <>
+                          {ids.map((id) => (
+                            <Box key={id} component="span" sx={{ display: "inline-flex", alignItems: "center", gap: 0.5 }}>
+                              <MemberAvatar member={ctx.memberById.get(id)} size={20} />
+                              {ctx.memberById.get(id)?.name}
+                            </Box>
+                          ))}
+                          {/* invited guests help on this task too (not stored in helper_ids; managed in "Undang tamu") */}
+                          {guests.map((g) => (
+                            <Box key={g.id} component="span" sx={{ display: "inline-flex", alignItems: "center", gap: 0.5 }}>
+                              <GuestAvatar label={g.label} size={20} />
+                              {g.label}
+                              <Box component="span" sx={{ fontSize: "0.6875rem", fontWeight: 600, color: "#8430CE" }}>Tamu</Box>
+                            </Box>
+                          ))}
+                        </>
                       )
                     }
-                    sx={pillSx("#fff", "#1F1F1F", true, form.helper_ids.length > 0)}
+                    sx={pillSx("#fff", "#1F1F1F", true, form.helper_ids.length + guests.length > 0)}
                     inputProps={{ "aria-label": "Dibantu oleh" }}
                   >
                     {ctx.members.filter((m) => m.active && !pics.includes(m.id)).map((m) => (
@@ -1066,11 +1076,16 @@ export function TaskDialog({
             {comments.length > 0 && <Typography sx={{ fontSize: "0.8125rem", color: "#5F6368" }}>{comments.length}</Typography>}
             <Box sx={{ flex: 1 }} />
             <Box sx={{ display: "flex" }}>
-              {[...new Set(comments.map((c) => c.author_email ?? ""))].slice(0, 5).map((em, i) => (
-                <Box key={em || i} sx={{ ml: i ? -0.75 : 0, borderRadius: "50%", boxShadow: "0 0 0 2px #F8FAFD" }}>
-                  <MemberAvatar member={memberOf(em, ctx)} size={22} />
-                </Box>
-              ))}
+              {[
+                ...[...new Set(comments.map((c) => c.author_email ?? ""))].filter((em) => !guestOf(em, guests)).map((em) => ({ key: em, node: <MemberAvatar member={memberOf(em, ctx)} size={22} /> })),
+                ...guests.map((g) => ({ key: g.id, node: <GuestAvatar label={g.label} size={22} /> })),
+              ]
+                .slice(0, 6)
+                .map((a, i) => (
+                  <Box key={a.key || i} sx={{ ml: i ? -0.75 : 0, borderRadius: "50%", boxShadow: "0 0 0 2px #F8FAFD", display: "inline-flex" }}>
+                    {a.node}
+                  </Box>
+                ))}
             </Box>
           </Box>
 
@@ -1091,7 +1106,7 @@ export function TaskDialog({
               return (
                 <Box key={c.id} id={`cmt-${c.id}`} sx={{ display: "flex", gap: 1, flexDirection: mine ? "row-reverse" : "row", borderRadius: "12px", animation: "oc-rise 280ms cubic-bezier(0.22, 1, 0.36, 1) both", transition: "background-color 400ms", "&.flash": { bgcolor: "#E8F0FE" }, "&:hover .c-del": { opacity: 1 } }}>
                   <Box component="button" type="button" aria-label={`Profil ${authorName(c.author_email, ctx)}`} onClick={(e) => c.author_email && teamChat.openProfile(c.author_email, e.currentTarget)} sx={{ border: "none", bgcolor: "transparent", p: 0, cursor: "pointer", alignSelf: "flex-start", borderRadius: "50%", height: 28 }}>
-                    <MemberAvatar member={memberOf(c.author_email, ctx)} size={28} />
+                    {guestOf(c.author_email, guests) ? <GuestAvatar label={guestOf(c.author_email, guests)!.label} size={28} /> : <MemberAvatar member={memberOf(c.author_email, ctx)} size={28} />}
                   </Box>
                   <Box sx={{ position: "relative", maxWidth: editing?.id === c.id ? "calc(100% - 36px)" : "80%", minWidth: 0, display: "flex", flexDirection: "column", alignItems: mine ? "flex-end" : "flex-start" }}>
                     <Box sx={{ display: "flex", alignItems: "center", gap: 0.5, flexDirection: mine ? "row-reverse" : "row", mx: 0.5, mb: 0.25 }}>
@@ -1520,6 +1535,11 @@ function CommentAction({ label, onClick, danger, children }: { label: string; on
   );
 }
 
+/** The task guest who wrote a message, if any (team side: their email; guest side: a stand-in). */
+function guestOf(email: string | null, guests: GuestOption[]): GuestOption | undefined {
+  return email ? guests.find((g) => g.email === email) : undefined;
+}
+
 function memberOf(email: string | null, ctx: TasksCtx) {
   return email ? ctx.members.find((x) => x.email === email) : undefined;
 }
@@ -1546,7 +1566,7 @@ function DueHint({ due, done }: { due: string | null; done: boolean }) {
 }
 
 /** "Share Task": copy the readable link (/t/BuatNIB) or send it to WhatsApp. */
-function ShareTask({ task, ctx }: { task: Task; ctx: TasksCtx }) {
+function ShareTask({ task, ctx, onGuests }: { task: Task; ctx: TasksCtx; onGuests?: () => void }) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const [guestsOpen, setGuestsOpen] = useState(false);
   const isAdmin = useIsAdmin();
@@ -1596,7 +1616,7 @@ function ShareTask({ task, ctx }: { task: Task; ctx: TasksCtx }) {
           </MenuItem>
         )}
       </Menu>
-      {isAdmin && <GuestsDialog open={guestsOpen} taskId={task.id} taskTitle={task.title} link={`${typeof window === "undefined" ? "" : window.location.origin}${taskPath(task, ctx.all)}`} onClose={() => setGuestsOpen(false)} />}
+      {isAdmin && <GuestsDialog open={guestsOpen} taskId={task.id} taskTitle={task.title} link={`${typeof window === "undefined" ? "" : window.location.origin}${taskPath(task, ctx.all)}`} onClose={() => setGuestsOpen(false)} onChanged={onGuests} />}
     </>
   );
 }

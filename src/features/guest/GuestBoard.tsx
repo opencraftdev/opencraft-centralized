@@ -26,11 +26,20 @@ export function GuestBoard({ openId }: { openId?: string }) {
   const [email, setEmail] = useState("");
   const [detail, setDetail] = useState<GuestBundle | null>(null); // the open task
   const [open, setOpen] = useState(false);
+  const [guestMap, setGuestMap] = useState<Map<string, { id: string; label: string }[]>>(new Map()); // guests per card
 
   const load = useCallback(async () => {
     const sb = createClient();
     const { data: d, error } = await sb.rpc("guest_board");
-    if (!error) return setData(d as Board);
+    if (!error) {
+      const board = d as Board;
+      setData(board);
+      // the guests of each card (a handful of tasks: one guest_task() call each)
+      void Promise.all(board.tasks.map((t) => fetchBundle(t.id).then((b) => [t.id, (b.guests ?? []).map((g) => ({ id: g.id, label: g.label }))] as const).catch(() => [t.id, []] as const))).then((pairs) =>
+        setGuestMap(new Map(pairs.map(([k, v]) => [k, [...v]]))),
+      );
+      return;
+    }
     // SQL 040 not run yet: the plain list from 037 still shows the cards (without people, project and counts)
     console.warn("guest_board:", error.message);
     const { data: rows, error: e2 } = await sb.rpc("guest_tasks");
@@ -97,8 +106,9 @@ export function GuestBoard({ openId }: { openId?: string }) {
       openTeam: none,
       commentCount: () => 0, // checklist items: a guest doesn't see their discussions
       commentTotal: (id) => comments.get(id) ?? 0,
+      guestsOf: (id) => guestMap.get(id) ?? [],
     };
-  }, [data, detail, openTask]);
+  }, [data, detail, openTask, guestMap]);
 
   const boardTasks = ctx ? ctx.all.filter((t) => !t.parent_id) : [];
   const openRow = detail && ctx ? ctx.all.find((t) => t.id === detail.task.id) ?? null : null;

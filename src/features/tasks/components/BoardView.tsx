@@ -10,7 +10,7 @@ import { picsOf, projectsOf } from "../types";
 import { STATUSES } from "../types";
 import { EASE_OUT, SPRING } from "@/components/ui/motion";
 import type { TasksCtx } from "./TasksApp";
-import { AvatarStack, CommentCount, DueText, PriorityTag, ProgressRing, ProjectMark } from "./bits";
+import { AvatarStack, CommentCount, GuestAvatar, DueText, PriorityTag, ProgressRing, ProjectMark } from "./bits";
 
 // Board: one column per status, top-level tasks as cards, in their manual order (`sort`). Drag a card up/down to
 // reorder it, or into another column to change its status; a blue line shows where it will land.
@@ -220,7 +220,14 @@ export function Card({ task: t, ctx, dragging = false, onDragStart, onDragEnd }:
       </Box>
       {/* Footer: people · deadline · comments */}
       <Box sx={{ display: "flex", alignItems: "center", flexWrap: "wrap", columnGap: 1.25, rowGap: 0.5, px: 1.5, py: 0.875, borderTop: "1px solid #F1F3F4", minWidth: 0 }}>
-        <AvatarStack ids={[...picsOf(t), ...t.helper_ids]} members={ctx.memberById} size={24} />
+        <Box sx={{ display: "flex", alignItems: "center" }}>
+          <AvatarStack ids={[...picsOf(t), ...t.helper_ids]} members={ctx.memberById} size={24} />
+          {(ctx.guestsOf?.(t.id) ?? []).slice(0, 3).map((g) => (
+            <Box key={g.id} sx={{ ml: -0.75, borderRadius: "50%", display: "inline-flex" }}>
+              <GuestAvatar label={g.label} size={24} ring="#fff" />
+            </Box>
+          ))}
+        </Box>
         <DueText due={t.due_date} done={isDone} />
         <Box sx={{ flex: 1 }} />
         <CommentCount count={ctx.commentTotal(t.id)} />

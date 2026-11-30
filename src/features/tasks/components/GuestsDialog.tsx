@@ -43,7 +43,7 @@ export function useIsAdmin(): boolean {
 
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
-export function GuestsDialog({ open, taskId, taskTitle, link, onClose }: { open: boolean; taskId: string; taskTitle: string; link: string; onClose: () => void }) {
+export function GuestsDialog({ open, taskId, taskTitle, link, onClose, onChanged }: { open: boolean; taskId: string; taskTitle: string; link: string; onClose: () => void; onChanged?: () => void }) {
   const [guests, setGuests] = useState<Guest[] | null>(null);
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
@@ -86,6 +86,7 @@ export function GuestsDialog({ open, taskId, taskTitle, link, onClose }: { open:
     setEmail("");
     toastSuccess(`${value} bisa membuka task ini`);
     await load();
+    onChanged?.();
   };
 
   const remove = async (g: Guest) => {
@@ -97,6 +98,7 @@ export function GuestsDialog({ open, taskId, taskTitle, link, onClose }: { open:
     setToRemove(null);
     toastSuccess("Akses tamu dicabut");
     await load();
+    onChanged?.();
   };
 
   const copy = async () => {

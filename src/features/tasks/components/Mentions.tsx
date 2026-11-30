@@ -22,7 +22,7 @@ type Option = { kind: Kind; id: string; label: string; sub?: string };
 const TOKEN_RE = /@\[([^\]\n]{1,120})\]\((member|task|project|guest):([0-9a-f-]{36})\)/g;
 
 /** A task guest that "@" can tag in this task's Diskusi (docs/TASKS.md → "Tamu task"). */
-export type GuestOption = { id: string; label: string; sub?: string };
+export type GuestOption = { id: string; label: string; sub?: string; email?: string; mine?: boolean };
 
 /** Renders a comment body: [b]/[i]/[u]/[c=#hex] formatting, mention chips + clickable links. */
 export function CommentBody({ text, ctx, onOpenTask, files, onOpenFile }: { text: string; ctx: TasksCtx; onOpenTask: (t: Task) => void; files?: Map<string, DriveFile>; onOpenFile?: (f: DriveFile) => void }) {
@@ -557,7 +557,7 @@ export const MentionInput = forwardRef<MentionInputHandle, {
       .slice(0, 5)
       .map((t) => ({ kind: "task" as const, id: t.id, label: t.title, sub: t.parent_id ? ctx.all.find((x) => x.id === t.parent_id)?.title : ctx.projectById.get(t.project_id ?? "")?.name }));
     const projects = ctx.projects.filter((p) => p.status !== "parked" && hit(p.name)).slice(0, 3).map((p) => ({ kind: "project" as const, id: p.id, label: p.name }));
-    const tamu = (guests ?? []).filter((g) => hit(g.label) || hit(g.sub ?? "")).slice(0, 5).map((g) => ({ kind: "guest" as const, id: g.id, label: g.label, sub: g.sub ?? "Tamu" }));
+    const tamu = (guests ?? []).filter((g) => !g.mine && (hit(g.label) || hit(g.sub ?? ""))).slice(0, 5).map((g) => ({ kind: "guest" as const, id: g.id, label: g.label, sub: g.sub ?? "Tamu" }));
     const all = [...people, ...tamu, ...tasks, ...projects];
     return kinds ? all.filter((o) => o.kind === "guest" || kinds.includes(o.kind)) : all;
   }, [query, ctx, currentTaskId, kinds, guests]);

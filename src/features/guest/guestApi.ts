@@ -79,7 +79,7 @@ export function guestTaskApi(myEmail: string): GuestTaskApi {
       ),
     listAttachments: async (taskId) => (await fetchBundle(taskId)).files,
     listGuests: async (taskId) =>
-      ((await fetchBundle(taskId)).guests ?? []).filter((g) => !g.mine).map((g) => ({ id: g.id, label: g.label, sub: "Tamu" })),
+      ((await fetchBundle(taskId)).guests ?? []).map((g) => ({ id: g.id, label: g.label, sub: "Tamu", mine: g.mine, email: g.mine ? myEmail : `${g.label}@tamu` })),
     addComment: async (taskId, body) => (await rpc("guest_add_comment", { p_task: taskId, p_body: body })) as string,
     updateComment: async (id, body) => {
       await rpc("guest_update_comment", { p_comment: id, p_body: body });

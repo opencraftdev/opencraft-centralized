@@ -17,6 +17,7 @@ import ViewTimelineRounded from "@mui/icons-material/ViewTimelineRounded";
 import PeopleAltRounded from "@mui/icons-material/PeopleAltRounded";
 import { toastError } from "@/components/ui/Toast";
 import { EASE_OUT, SPRING } from "@/components/ui/motion";
+import { createClient } from "@/lib/supabase/client";
 import { createTask, loadTaskData, subscribeTasks, updateTask, type TaskData } from "../api";
 import type { Member, Project, Task, TaskInput, TaskStatus } from "../types";
 import { picsOf, projectsOf } from "../types";
@@ -53,6 +54,8 @@ export interface TasksCtx {
   commentCount: (id: string) => number;
   /** Comments on a task plus all of its subtasks (for cards that stand for the whole task). */
   commentTotal: (id: string) => number;
+  /** Guests invited to a task (docs/TASKS.md → "Tamu task"), shown with the people on its card. */
+  guestsOf?: (id: string) => { id: string; label: string }[];
 }
 
 const VIEWS: { value: View; label: string; icon: React.ReactNode }[] = [
@@ -172,6 +175,21 @@ export function TasksApp({ initial, userEmail }: { initial: TaskData; userEmail:
     [projectFilter, memberFilter, q, childrenOf],
   );
 
+  // invited guests per task, for the cards (needs SQL 041 for task_guests.id; empty before)
+  const [guestMap, setGuestMap] = useState<Map<string, { id: string; label: string }[]>>(new Map());
+  useEffect(() => {
+    let off = false;
+    void Promise.resolve(createClient().from("task_guests").select("id, email, task_id").order("created_at")).then(({ data: rows, error }) => {
+      if (off || error) return;
+      const m = new Map<string, { id: string; label: string }[]>();
+      for (const r of (rows ?? []) as { id: string; email: string; task_id: string }[]) m.set(r.task_id, [...(m.get(r.task_id) ?? []), { id: r.id, label: r.email.split("@")[0] }]);
+      setGuestMap(m);
+    });
+    return () => {
+      off = true;
+    };
+  }, [data.tasks]);
+
   const patch = useCallback(
     (t: Task, p: Partial<TaskInput>) => {
       setData((d) => ({ ...d, tasks: d.tasks.map((x) => (x.id === t.id ? { ...x, ...p } : x)) }));
@@ -205,6 +223,7 @@ export function TasksApp({ initial, userEmail }: { initial: TaskData; userEmail:
     patch,
     openTeam: (tab = "members") => setTeamOpen(tab),
     commentCount: (id) => data.commentCounts?.[id] ?? 0,
+    guestsOf: (id) => guestMap.get(id) ?? [],
     commentTotal: function total(id: string, seen = new Set<string>()): number {
       if (seen.has(id)) return 0;
       seen.add(id);

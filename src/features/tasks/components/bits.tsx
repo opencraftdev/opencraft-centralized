@@ -21,6 +21,20 @@ export function textOn(hex: string): string {
   return 0.299 * r + 0.587 * g + 0.114 * b > 150 ? "#1F1F1F" : "#FFFFFF";
 }
 
+/** A task guest's avatar (docs/TASKS.md → "Tamu task"): purple, with their initial. */
+export function GuestAvatar({ label, size = 24, ring }: { label: string; size?: number; ring?: string }) {
+  return (
+    <Tooltip title={`${label} · Tamu`}>
+      <Box
+        component="span"
+        sx={{ width: size, height: size, borderRadius: "50%", bgcolor: "#F3E8FD", color: "#8430CE", display: "inline-grid", placeItems: "center", flexShrink: 0, fontSize: size * 0.45, fontWeight: 600, lineHeight: 1, boxShadow: ring ? `0 0 0 2px ${ring}` : undefined }}
+      >
+        {(label.trim()[0] ?? "?").toUpperCase()}
+      </Box>
+    </Tooltip>
+  );
+}
+
 export function MemberAvatar({ member, size = 24, ring }: { member: Member | undefined; size?: number; ring?: string }) {
   const bg = member?.color ?? "#E3E3E3";
   const label = member ? (member.initials || member.name.slice(0, 1)).toUpperCase() : "?";
