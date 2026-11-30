@@ -9,4 +9,5 @@ export const isGuestPath = (p: string) =>
   p.startsWith("/guest/") ||
   p.startsWith("/t/") ||
   p === "/auth/callback" ||
+  p === "/api/guest/upload" || // checks is_task_guest() itself
   /^\/api\/drive\/files\/[0-9a-f-]{36}\/content$/.test(p); // checked per file by guest_can_view_file()

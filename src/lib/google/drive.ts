@@ -222,6 +222,17 @@ const CONVERT_FOR_PREVIEW: Record<string, string> = {
 export const isGoogleNative = (mime: string | null | undefined) => !!mime?.startsWith(GOOGLE_NATIVE);
 export const canConvertForPreview = (mime: string | null | undefined) => !!mime && mime in CONVERT_FOR_PREVIEW;
 
+/** What the guest upload check needs to know about a freshly uploaded file. */
+export async function getUploadInfo(
+  id: string,
+  db: SupabaseClient = admin(),
+): Promise<{ name: string; mimeType: string; size: string | null; parents: string[]; createdTime: string; modifiedTime: string; trashed: boolean }> {
+  const res = await gfetch(`${API}/files/${encodeURIComponent(id)}?fields=name,mimeType,size,parents,createdTime,modifiedTime,trashed`, { db });
+  if (!res.ok) await fail(res, "get file");
+  const j = (await res.json()) as { name: string; mimeType: string; size?: string; parents?: string[]; createdTime: string; modifiedTime: string; trashed?: boolean };
+  return { name: j.name, mimeType: j.mimeType, size: j.size ?? null, parents: j.parents ?? [], createdTime: j.createdTime, modifiedTime: j.modifiedTime, trashed: !!j.trashed };
+}
+
 export async function getMeta(id: string, db: SupabaseClient = admin()): Promise<{ name: string; mimeType: string }> {
   const res = await gfetch(`${API}/files/${encodeURIComponent(id)}?fields=name,mimeType`, { db });
   if (!res.ok) await fail(res, "get file");

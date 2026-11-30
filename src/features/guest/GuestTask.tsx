@@ -10,6 +10,9 @@ import InputBase from "@mui/material/InputBase";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import ArrowBackRounded from "@mui/icons-material/ArrowBackRounded";
+import AttachFileRounded from "@mui/icons-material/AttachFileRounded";
+import CloseRounded from "@mui/icons-material/CloseRounded";
+import InsertDriveFileOutlined from "@mui/icons-material/InsertDriveFileOutlined";
 import CheckCircleRounded from "@mui/icons-material/CheckCircleRounded";
 import DeleteOutlineRounded from "@mui/icons-material/DeleteOutlineRounded";
 import RadioButtonUncheckedRounded from "@mui/icons-material/RadioButtonUncheckedRounded";
@@ -41,6 +44,43 @@ type Bundle = {
 };
 
 const REPLY_RE = /^\[\[reply:([0-9a-f-]+)\]\]\s*/;
+const MAX_MB = 500;
+
+type Pending = { key: string; name: string; pct: number; file?: DriveFile };
+
+/** One file: Google upload session from our server (checks the guest), PUT to Google, then register it. */
+async function guestUpload(taskId: string, file: File, onPct: (pct: number) => void): Promise<DriveFile> {
+  const mime = file.type || "application/octet-stream";
+  const post = async (payload: object) => {
+    const res = await fetch("/api/guest/upload", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) });
+    const j = (await res.json().catch(() => ({}))) as { error?: string; uploadUrl?: string; file?: DriveFile };
+    if (!res.ok) throw new Error(j.error || `Upload gagal (${res.status})`);
+    return j;
+  };
+  const { uploadUrl } = await post({ op: "start", taskId, name: file.name, mimeType: mime, size: file.size });
+  const googleId = await new Promise<string>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("PUT", uploadUrl!);
+    xhr.setRequestHeader("content-type", mime);
+    xhr.upload.onprogress = (e) => onPct(Math.min(99, Math.round((e.loaded / (file.size || 1)) * 100)));
+    xhr.onload = () => {
+      const id = (() => {
+        try {
+          return (JSON.parse(xhr.responseText || "{}") as { id?: string }).id;
+        } catch {
+          return undefined;
+        }
+      })();
+      if (xhr.status >= 200 && xhr.status < 300 && id) resolve(id);
+      else reject(new Error(`Upload ke Google Drive gagal (${xhr.status})`));
+    };
+    xhr.onerror = () => reject(new Error("Koneksi terputus saat mengunggah"));
+    xhr.send(file);
+  });
+  const { file: row } = await post({ op: "finish", taskId, googleFileId: googleId });
+  onPct(100);
+  return row!;
+}
 const POLL_MS = 15_000;
 
 export function GuestTask({ id }: { id: string }) {
@@ -50,6 +90,9 @@ export function GuestTask({ id }: { id: string }) {
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const [toDelete, setToDelete] = useState<GuestComment | null>(null);
+  const [pending, setPending] = useState<Pending[]>([]);
+  const picker = useRef<HTMLInputElement>(null);
+  const uploading = pending.some((p) => !p.file);
   const feed = useRef<HTMLDivElement>(null);
 
   const load = useCallback(async () => {
@@ -101,9 +144,31 @@ export function GuestTask({ id }: { id: string }) {
   const files = useMemo(() => new Map((data?.files ?? []).map((f) => [f.id, f])), [data]);
   const openFile = (f: DriveFile) => window.open(driveContentUrl(f.id), "_blank", "noopener");
 
+  const pick = async (list: FileList | null) => {
+    const chosen = Array.from(list ?? []);
+    if (picker.current) picker.current.value = "";
+    for (const f of chosen) {
+      if (f.size > MAX_MB * 1024 * 1024) {
+        toastError(`${f.name} lebih dari ${MAX_MB} MB`);
+        continue;
+      }
+      const key = Math.random().toString(36).slice(2);
+      setPending((l) => [...l, { key, name: f.name, pct: 0 }]);
+      try {
+        const row = await guestUpload(id, f, (pct) => setPending((l) => l.map((p) => (p.key === key ? { ...p, pct } : p))));
+        setPending((l) => l.map((p) => (p.key === key ? { ...p, pct: 100, file: row } : p)));
+      } catch (e) {
+        setPending((l) => l.filter((p) => p.key !== key));
+        toastError(`${f.name}: ${(e as Error).message}`);
+      }
+    }
+  };
+
   const send = async () => {
-    const body = text.trim();
-    if (!body || sending) return;
+    const ready = pending.filter((p) => p.file);
+    const blocks = ready.map((p) => `[[file:${p.file!.id}]]`).join("\n");
+    const body = [text.trim(), blocks].filter(Boolean).join("\n");
+    if (!body || sending || uploading) return;
     setSending(true);
     const { error } = await sb.rpc("guest_add_comment", { p_task: id, p_body: body });
     setSending(false);
@@ -112,6 +177,7 @@ export function GuestTask({ id }: { id: string }) {
       return;
     }
     setText("");
+    setPending([]);
     await load();
   };
 
@@ -280,6 +346,21 @@ export function GuestTask({ id }: { id: string }) {
         </Box>
         <Box sx={{ p: 1.5, pt: 1 }}>
           <Box sx={{ border: "1px solid #DADCE0", borderRadius: "18px", px: 1.5, pt: 1, pb: 0.75, "&:focus-within": { borderColor: "#0B57D0" } }}>
+            {pending.length > 0 && (
+              <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.5, mb: 0.75 }}>
+                {pending.map((p) => (
+                  <Box key={p.key} sx={{ display: "inline-flex", alignItems: "center", gap: 0.5, maxWidth: "100%", bgcolor: "#F0F4F9", border: "1px solid #E0E3E7", borderRadius: "10px", pl: 0.75, pr: 0.25, height: 28, fontSize: "0.6875rem" }}>
+                    {p.file ? <InsertDriveFileOutlined sx={{ fontSize: 14, color: "#5F6368" }} /> : <CircularProgress size={12} variant={p.pct ? "determinate" : "indeterminate"} value={p.pct} />}
+                    <Box component="span" sx={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: 160 }}>{p.name}</Box>
+                    {p.file && (
+                      <IconButton size="small" aria-label="Lepas file" onClick={() => setPending((l) => l.filter((x) => x.key !== p.key))} sx={{ p: 0.25 }}>
+                        <CloseRounded sx={{ fontSize: 13 }} />
+                      </IconButton>
+                    )}
+                  </Box>
+                ))}
+              </Box>
+            )}
             <InputBase
               multiline
               maxRows={8}
@@ -296,14 +377,21 @@ export function GuestTask({ id }: { id: string }) {
               placeholder="Tulis di diskusi…"
               sx={{ fontSize: "0.75rem", lineHeight: 1.45 }}
             />
-            <Box sx={{ display: "flex", justifyContent: "flex-end" }}>
+            <Box sx={{ display: "flex", alignItems: "center" }}>
+              <input ref={picker} type="file" multiple hidden onChange={(e) => void pick(e.target.files)} />
+              <Tooltip title="Lampirkan file">
+                <IconButton size="small" onClick={() => picker.current?.click()} sx={{ p: "5px", ml: -0.75, color: "#444746" }}>
+                  <AttachFileRounded sx={{ fontSize: 16 }} />
+                </IconButton>
+              </Tooltip>
+              <Box sx={{ flex: 1 }} />
               <Button
                 variant="contained"
                 disableElevation
                 size="small"
                 endIcon={<SendRounded sx={{ fontSize: "13px !important" }} />}
                 onClick={() => void send()}
-                disabled={!text.trim() || sending}
+                disabled={(!text.trim() && !pending.some((p) => p.file)) || sending || uploading}
                 sx={{ borderRadius: "9999px", height: 24, minWidth: 0, px: 1.25, fontSize: "0.75rem", textTransform: "none", "& .MuiButton-endIcon": { ml: 0.5 } }}
               >
                 Kirim

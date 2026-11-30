@@ -75,7 +75,8 @@ People outside the team can be given access to **one or more specific tasks**, a
   any other API answers 403.
 - **What a guest sees:** `/guest` lists their tasks (straight to the task when there is one). `/guest/<taskId>`
   shows title, project, status, deadline, PIC, brief, checklist (read-only), the task's files, and the Diskusi.
-  They can post text messages and delete their own. Team names and photos are shown; team emails are not.
+  They can post messages with file attachments (migration 038) and delete their own. Team names and photos are
+  shown; team emails are not.
   `/t/<slug>` sends a guest of that task to `/guest/<taskId>`.
 - **How it is enforced (database, not just UI):**
   - Guests are not in `app_allowed_emails`, so every `is_allowed_user()` policy still blocks them.
@@ -85,5 +86,10 @@ People outside the team can be given access to **one or more specific tasks**, a
     first: `guest_tasks()`, `guest_task(id)`, `guest_add_comment(id, body)`, `guest_delete_comment(id)`,
     `guest_can_view_file(file)` (files whose `metadata.task_id` is a shared task, plus team profile photos).
   - Revoking (deleting the `task_guests` row) takes effect immediately in those functions.
-- Guests' messages fire the normal comment notifications for the team. Guests get no notifications, no
-  realtime (the guest page polls every 15 s) and cannot upload files.
+- **Guest uploads** (`POST /api/guest/upload`, migration 038): `start` checks `is_task_guest` and opens a Google
+  resumable session in "Task Management"; the browser PUTs the bytes to Google; `finish` registers the file as
+  `{task_id, draft: true}` only if Google says it was just created in that folder and the dashboard doesn't have it
+  yet (so an existing Google file can't be attached by id). `guest_add_comment` keeps `[[file:id]]` blocks only for
+  this task's draft files and links them to the message (`comment_id`); other file blocks are dropped.
+- Guests' messages fire the normal comment notifications for the team. Guests get no notifications and no
+  realtime (the guest page polls every 15 s).
