@@ -1,5 +1,6 @@
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { isGuestPath, type Access } from "@/lib/auth/guest";
 
 // Public pages (no login): the privacy policy is linked from the Google OAuth consent screen; /login and
 // /auth/callback are the Google sign-in flow (docs/DRIVE.md → "Login: Google only").
@@ -21,7 +22,7 @@ const isPublicPath = (p: string) =>
 // extra round trip per request. RLS (is_allowed_user()) is the real guard; this only signs blocked
 // accounts out early with a clear message.
 const ALLOW_TTL_MS = 60_000;
-const allowCache = new Map<string, { ok: boolean; exp: number }>();
+const allowCache = new Map<string, { access: Access; exp: number }>();
 
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request });
@@ -83,20 +84,38 @@ export async function updateSession(request: NextRequest) {
 
   const email = (user.email ?? "").toLowerCase();
   const cached = allowCache.get(email);
-  let allowed: boolean | null = cached && cached.exp > Date.now() ? cached.ok : null;
-  if (allowed === null) {
+  let access: Access | null = cached && cached.exp > Date.now() ? cached.access : null;
+  if (access === null) {
     const { data, error } = await supabase.rpc("is_allowed_user");
-    if (!error) {
-      allowed = data === true;
-      allowCache.set(email, { ok: allowed, exp: Date.now() + ALLOW_TTL_MS });
+    if (!error && data === true) access = "member";
+    else if (!error) {
+      // not on the team: maybe a task guest (docs/TASKS.md → "Tamu task")
+      const g = await supabase.rpc("is_any_guest");
+      access = !g.error && g.data === true ? "guest" : "none"; // fail closed (e.g. before SQL 037 is run)
     }
-    // On an RPC error, let the request through uncached: RLS still blocks data access.
+    if (access) allowCache.set(email, { access, exp: Date.now() + ALLOW_TTL_MS });
+    // On an RPC error, let the request through uncached: RLS still blocks data access (team_only policies).
   }
 
-  if (allowed === false) {
+  if (access === "none") {
     await supabase.auth.signOut();
     allowCache.delete(email);
     return reject("not_allowed", 403); // also on /login: the redirect carries the cleared session cookies
+  }
+
+  // A guest only sees the tasks shared with them: everything else goes back to /guest.
+  if (access === "guest" && !isGuestPath(path)) {
+    if (isApi) {
+      const res = NextResponse.json({ error: "Akun tidak diizinkan" }, { status: 403 });
+      supabaseResponse.cookies.getAll().forEach((c) => res.cookies.set(c));
+      return res;
+    }
+    const url = request.nextUrl.clone();
+    url.pathname = "/guest";
+    url.search = "";
+    const res = NextResponse.redirect(url);
+    supabaseResponse.cookies.getAll().forEach((c) => res.cookies.set(c));
+    return res;
   }
 
   if (path === "/login") {

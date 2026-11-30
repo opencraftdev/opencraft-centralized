@@ -32,6 +32,7 @@ import Menu from "@mui/material/Menu";
 import Collapse from "@mui/material/Collapse";
 import { diffDays, todayISO } from "../dates";
 import { taskPath } from "../slug";
+import PersonAddAlt1Rounded from "@mui/icons-material/PersonAddAlt1Rounded";
 import ShareRounded from "@mui/icons-material/ShareRounded";
 import LinkRounded from "@mui/icons-material/LinkRounded";
 import WhatsApp from "@mui/icons-material/WhatsApp";
@@ -54,6 +55,7 @@ import type { TasksCtx } from "./TasksApp";
 import { CommentCount, DueChip, MemberAvatar } from "./bits";
 import { PROJECT_COLORS } from "./TeamDialog";
 import { AttachmentGrid, AttachPicker, DropZone } from "./Attachments";
+import { GuestsDialog, useIsAdmin } from "./GuestsDialog";
 import { fileIdsIn } from "./InlineFiles";
 import { commentIdOf, isDraft, linkToComment, listAttachments, removeAttachment, uploadOne } from "../attachments";
 import { SwapIn } from "@/components/ui/AutoHeight";
@@ -1491,6 +1493,8 @@ function DueHint({ due, done }: { due: string | null; done: boolean }) {
 /** "Share Task": copy the readable link (/t/BuatNIB) or send it to WhatsApp. */
 function ShareTask({ task, ctx }: { task: Task; ctx: TasksCtx }) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const [guestsOpen, setGuestsOpen] = useState(false);
+  const isAdmin = useIsAdmin();
   const url = () => `${window.location.origin}${taskPath(task, ctx.all)}`;
   const copy = async () => {
     setAnchor(null);
@@ -1525,7 +1529,19 @@ function ShareTask({ task, ctx }: { task: Task; ctx: TasksCtx }) {
         <MenuItem onClick={wa} sx={{ gap: 1.25, fontSize: "0.875rem" }}>
           <WhatsApp sx={{ fontSize: 18, color: "#25D366" }} /> Bagikan ke WhatsApp
         </MenuItem>
+        {isAdmin && !task.parent_id && (
+          <MenuItem
+            onClick={() => {
+              setAnchor(null);
+              setGuestsOpen(true);
+            }}
+            sx={{ gap: 1.25, fontSize: "0.875rem" }}
+          >
+            <PersonAddAlt1Rounded sx={{ fontSize: 18, color: "#0B57D0" }} /> Undang tamu
+          </MenuItem>
+        )}
       </Menu>
+      {isAdmin && <GuestsDialog open={guestsOpen} taskId={task.id} taskTitle={task.title} link={`${typeof window === "undefined" ? "" : window.location.origin}${taskPath(task, ctx.all)}`} onClose={() => setGuestsOpen(false)} />}
     </>
   );
 }

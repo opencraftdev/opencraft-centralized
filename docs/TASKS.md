@@ -60,3 +60,30 @@ only creates what is missing and seeds the plan from 22 November 2026 only while
   shown as chips (task chips open the task). No notifications yet.
 - Board card: project pill (colour + icon) and deadline on top, progress bar, avatars and priority as coloured text.
 - The "Milestone" and "Kalau perlu" switches were removed from the task dialog (existing values still render).
+
+## Tamu task (migration 037)
+
+People outside the team can be given access to **one or more specific tasks**, and nothing else.
+
+- **Who invites:** admins only (`app_admin_emails`, checked by `is_app_admin()`). In the task dialog:
+  Share Task → **Undang tamu** → email → Undang. The same dialog lists guests and revokes access (with a confirm).
+  Only top-level tasks can be shared (a checklist item belongs to its task).
+- **Data:** `task_guests (task_id, email, invited_by, created_at)`. Team members can read it; only admins insert/delete.
+- **Sign-in:** the Before-User-Created hook also accepts emails in `task_guests`. After sign-in the middleware
+  classifies the login as `member` / `guest` / `none` (`src/lib/auth/guest.ts`). A guest may only open `/guest`,
+  `/guest/<taskId>`, `/t/<slug>` and `/api/drive/files/<id>/content`; any other page redirects to `/guest`,
+  any other API answers 403.
+- **What a guest sees:** `/guest` lists their tasks (straight to the task when there is one). `/guest/<taskId>`
+  shows title, project, status, deadline, PIC, brief, checklist (read-only), the task's files, and the Diskusi.
+  They can post text messages and delete their own. Team names and photos are shown; team emails are not.
+  `/t/<slug>` sends a guest of that task to `/guest/<taskId>`.
+- **How it is enforced (database, not just UI):**
+  - Guests are not in `app_allowed_emails`, so every `is_allowed_user()` policy still blocks them.
+  - A **restrictive** `team_only` policy (`is_allowed_user()`) sits on every RLS table in `public` and on
+    `storage.objects`, so older "any signed-in user" policies cannot leak to a guest either.
+  - Guests have no table policies. They only use security-definer functions that check `is_task_guest(task)`
+    first: `guest_tasks()`, `guest_task(id)`, `guest_add_comment(id, body)`, `guest_delete_comment(id)`,
+    `guest_can_view_file(file)` (files whose `metadata.task_id` is a shared task, plus team profile photos).
+  - Revoking (deleting the `task_guests` row) takes effect immediately in those functions.
+- Guests' messages fire the normal comment notifications for the team. Guests get no notifications, no
+  realtime (the guest page polls every 15 s) and cannot upload files.

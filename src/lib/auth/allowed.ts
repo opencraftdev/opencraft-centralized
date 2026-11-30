@@ -3,6 +3,17 @@
 import type { SupabaseClient, User } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import type { Access } from "./guest";
+
+export type { Access };
+
+/** Team member, task guest (docs/TASKS.md → "Tamu task"), or neither. */
+export async function accessOf(supabase: SupabaseClient): Promise<Access> {
+  if (await isAllowed(supabase)) return "member";
+  const { data, error } = await supabase.rpc("is_any_guest");
+  if (error) throw new Error(`is_any_guest: ${error.message}`);
+  return data === true ? "guest" : "none";
+}
 
 export async function isAllowed(supabase: SupabaseClient): Promise<boolean> {
   const { data, error } = await supabase.rpc("is_allowed_user");

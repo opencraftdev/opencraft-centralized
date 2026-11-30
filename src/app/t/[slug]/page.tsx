@@ -8,7 +8,8 @@ import { GoToLogin } from "./GoToLogin";
 export const dynamic = "force-dynamic";
 
 // /t/<slug> — a task's share link. Public so WhatsApp can read the preview (task title, project, deadline);
-// a signed-in teammate is sent straight to the task, anyone else to the login (and back here after it).
+// a signed-in teammate is sent straight to the task, a guest of this task to its guest page, anyone else to the
+// login (and back here after it).
 
 type Row = { id: string; title: string; updated_at: string; due_date: string | null; project_id: string | null; status: string; description: string | null };
 
@@ -76,5 +77,9 @@ export default async function TaskLink({ params }: { params: Promise<{ slug: str
   } = await supabase.auth.getUser();
   if (!user) return <GoToLogin next={`/t/${slug}`} />; // a page (not a redirect) so link previews still get the title
   const t = await findTask(slug);
-  redirect(t ? `/tasks?task=${t.id}` : "/tasks");
+  const { data: member } = await supabase.rpc("is_allowed_user");
+  if (member === true) redirect(t ? `/tasks?task=${t.id}` : "/tasks");
+  // a task guest (docs/TASKS.md → "Tamu task"): only a task shared with them
+  const { data: guest } = t ? await supabase.rpc("is_task_guest", { p_task: t.id }) : { data: false };
+  redirect(guest === true && t ? `/guest/${t.id}` : "/guest");
 }

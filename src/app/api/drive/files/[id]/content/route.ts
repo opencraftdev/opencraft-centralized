@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireAllowedUser } from "@/lib/auth/allowed";
+import { createClient } from "@/lib/supabase/server";
 import { GoogleDriveError, openContent } from "@/lib/google/drive";
 
 export const runtime = "nodejs";
@@ -28,10 +29,16 @@ function contentDisposition(type: "inline" | "attachment", name: string) {
 }
 
 export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }) {
-  const auth = await requireAllowedUser();
-  if (auth.error) return auth.error;
-
   const { id } = await ctx.params;
+  const auth = await requireAllowedUser();
+  if (auth.error) {
+    // a task guest may open the files of the tasks shared with them (docs/TASKS.md → "Tamu task")
+    if (auth.error.status !== 403 || !/^[0-9a-f-]{36}$/.test(id)) return auth.error;
+    const supabase = await createClient();
+    const { data, error } = await supabase.rpc("guest_can_view_file", { p_file: id });
+    if (error || data !== true) return auth.error;
+  }
+
   const download = new URL(req.url).searchParams.get("download") === "1";
   const db = createAdminClient();
   const { data: row, error } = await db

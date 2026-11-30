@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { isAllowed } from "@/lib/auth/allowed";
+import { accessOf, type Access } from "@/lib/auth/allowed";
 
 export const dynamic = "force-dynamic";
 
@@ -22,13 +22,13 @@ export async function GET(req: Request) {
   const { error } = await supabase.auth.exchangeCodeForSession(code);
   if (error) return toLogin("auth_failed");
 
-  let allowed = false;
+  let access: Access = "none";
   try {
-    allowed = await isAllowed(supabase);
+    access = await accessOf(supabase);
   } catch {
-    allowed = false;
+    access = "none";
   }
-  if (!allowed) {
+  if (access === "none") {
     await supabase.auth.signOut();
     return toLogin("not_allowed");
   }
@@ -37,6 +37,8 @@ export async function GET(req: Request) {
   const raw = /(?:^|;\s*)oc_next=([^;]*)/.exec(jar)?.[1];
   let next = raw ? decodeURIComponent(raw) : "";
   if (!next.startsWith("/") || next.startsWith("//")) next = "/documents";
+  // a task guest only lands on a shared task link or their list of shared tasks
+  if (access === "guest" && !next.startsWith("/t/") && !next.startsWith("/guest")) next = "/guest";
   const res = NextResponse.redirect(new URL(next, url.origin));
   res.cookies.set("oc_next", "", { path: "/", maxAge: 0 });
   return res;
