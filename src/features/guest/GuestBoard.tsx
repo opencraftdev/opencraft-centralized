@@ -22,10 +22,22 @@ export function GuestBoard() {
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    void Promise.resolve(createClient().rpc("guest_board")).then(({ data: d, error }) => {
-      if (error) setFailed(true);
-      else setData(d as Board);
-    });
+    void (async () => {
+      const sb = createClient();
+      const { data: d, error } = await sb.rpc("guest_board");
+      if (!error) return setData(d as Board);
+      // SQL 040 not run yet: the plain list from 037 still shows the cards (without people, project and counts)
+      console.warn("guest_board:", error.message);
+      const { data: rows, error: e2 } = await sb.rpc("guest_tasks");
+      if (e2) {
+        console.warn("guest_tasks:", e2.message);
+        return setFailed(true);
+      }
+      const tasks = ((rows ?? []) as { id: string; title: string; status: Task["status"]; due_date: string | null }[]).map(
+        (r) => ({ ...r, priority: "medium", project_id: null, project_ids: [], assignee_id: null, pic_ids: [], helper_ids: [], checklist_total: 0, checklist_done: 0, comment_count: 0 }) as unknown as BoardTask,
+      );
+      setData({ tasks, members: [], projects: [] });
+    })();
   }, []);
 
   const ctx = useMemo<TasksCtx | null>(() => {
