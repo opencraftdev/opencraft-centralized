@@ -6,7 +6,6 @@ import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import CircularProgress from "@mui/material/CircularProgress";
 import IconButton from "@mui/material/IconButton";
-import InputBase from "@mui/material/InputBase";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import ArrowBackRounded from "@mui/icons-material/ArrowBackRounded";
@@ -23,7 +22,7 @@ import type { DriveFile } from "@/lib/drive/types";
 import { formatRelative } from "@/features/drive/format";
 import { ConfirmDialog } from "@/features/drive/components/DriveDialogs";
 import { toastError } from "@/components/ui/Toast";
-import { CommentBody } from "@/features/tasks/components/Mentions";
+import { CommentBody, MentionInput, type MentionInputHandle } from "@/features/tasks/components/Mentions";
 import { FileRow } from "@/features/tasks/components/InlineFiles";
 import { DueText, MemberAvatar, ProjectMark, StatusPill } from "@/features/tasks/components/bits";
 import type { TasksCtx } from "@/features/tasks/components/TasksApp";
@@ -92,6 +91,7 @@ export function GuestTask({ id }: { id: string }) {
   const [toDelete, setToDelete] = useState<GuestComment | null>(null);
   const [pending, setPending] = useState<Pending[]>([]);
   const picker = useRef<HTMLInputElement>(null);
+  const composer = useRef<MentionInputHandle>(null);
   const uploading = pending.some((p) => !p.file);
   const feed = useRef<HTMLDivElement>(null);
 
@@ -167,7 +167,8 @@ export function GuestTask({ id }: { id: string }) {
   const send = async () => {
     const ready = pending.filter((p) => p.file);
     const blocks = ready.map((p) => `[[file:${p.file!.id}]]`).join("\n");
-    const body = [text.trim(), blocks].filter(Boolean).join("\n");
+    const typed = (composer.current?.serialize() ?? text).trim();
+    const body = [typed, blocks].filter(Boolean).join("\n");
     if (!body || sending || uploading) return;
     setSending(true);
     const { error } = await sb.rpc("guest_add_comment", { p_task: id, p_body: body });
@@ -177,6 +178,7 @@ export function GuestTask({ id }: { id: string }) {
       return;
     }
     setText("");
+    composer.current?.reset();
     setPending([]);
     await load();
   };
@@ -361,21 +363,17 @@ export function GuestTask({ id }: { id: string }) {
                 ))}
               </Box>
             )}
-            <InputBase
-              multiline
-              maxRows={8}
-              minRows={2}
-              fullWidth
+            <MentionInput
+              ref={composer}
               value={text}
-              onChange={(e) => setText(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-                  e.preventDefault();
-                  void send();
-                }
-              }}
-              placeholder="Tulis di diskusi…"
-              sx={{ fontSize: "0.75rem", lineHeight: 1.45 }}
+              onChange={setText}
+              onSubmit={() => void send()}
+              ctx={ctx}
+              currentTaskId={t.id}
+              kinds={["member"]}
+              maxRows={8}
+              placeholder="Tulis di diskusi… ketik @ untuk tag orang"
+              inputSx={{ fontSize: "0.75rem", lineHeight: 1.45, minHeight: "2.8em" }}
             />
             <Box sx={{ display: "flex", alignItems: "center" }}>
               <input ref={picker} type="file" multiple hidden onChange={(e) => void pick(e.target.files)} />

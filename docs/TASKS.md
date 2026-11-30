@@ -75,7 +75,8 @@ People outside the team can be given access to **one or more specific tasks**, a
   any other API answers 403.
 - **What a guest sees:** `/guest` lists their tasks (straight to the task when there is one). `/guest/<taskId>`
   shows title, project, status, deadline, PIC, brief, checklist (read-only), the task's files, and the Diskusi.
-  They can post messages with file attachments (migration 038) and delete their own. Team names and photos are
+  They can post messages with file attachments (migration 038), @-tag teammates (migration 039; the teammate
+  gets the usual "menandai kamu" notification, no Chat Tim card since Chat Tim is team-only) and delete their own. Team names and photos are
   shown; team emails are not.
   `/t/<slug>` sends a guest of that task to `/guest/<taskId>`.
 - **How it is enforced (database, not just UI):**
