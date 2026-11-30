@@ -352,7 +352,7 @@ function Header({ title, sub, avatar, onBack, onClose }: { title: string; sub?: 
 /** One-line preview of a stored message (no tags / tokens). */
 const preview = (b: string, mine = false) =>
   MENTION_RE.test(b) ? (mine ? "Kamu menandai di sebuah task" : "Menandai kamu di sebuah task") : plainPreview(b);
-const plainPreview = (b: string) => stripFormat(b.replace(/@\[([^\]]+)\]\((?:member|task|project):[0-9a-f-]+\)/g, "@$1")).replace(/\s+/g, " ").trim() || "📎 Lampiran";
+const plainPreview = (b: string) => stripFormat(b.replace(/@\[([^\]]+)\]\((?:member|task|project|guest):[0-9a-f-]+\)/g, "@$1")).replace(/\s+/g, " ").trim() || "📎 Lampiran";
 
 function People({ me, people, recent, onPick, onClose }: { me: string; people: Member[]; recent: TeamMessage[]; onPick: (email: string) => void; onClose: () => void }) {
   const [q, setQ] = useState("");

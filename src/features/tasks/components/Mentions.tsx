@@ -4,6 +4,7 @@ import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useMemo, u
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import AssignmentRounded from "@mui/icons-material/AssignmentRounded";
+import PersonOutlineRounded from "@mui/icons-material/PersonOutlineRounded";
 import { Linkify } from "@/components/ui/Linkify";
 import type { Task } from "../types";
 import type { TasksCtx } from "./TasksApp";
@@ -13,12 +14,15 @@ import { FileRow, buildBlock, editorFileSx, fileIdsIn, uploadHtml } from "./Inli
 import type { DriveFile } from "@/lib/drive/types";
 
 // "@" in a comment: pick a person, another task or a project. Stored in the comment body as
-// @[Label](member|task|project:<uuid>) and shown as a chip; the text box itself shows plain "@Label".
+// @[Label](member|task|project|guest:<uuid>) and shown as a chip; the text box itself shows plain "@Label".
 
-type Kind = "member" | "task" | "project";
+type Kind = "member" | "task" | "project" | "guest"; // guest: a task guest (task_guests.id), only on tasks shared with them
 type Option = { kind: Kind; id: string; label: string; sub?: string };
 
-const TOKEN_RE = /@\[([^\]\n]{1,120})\]\((member|task|project):([0-9a-f-]{36})\)/g;
+const TOKEN_RE = /@\[([^\]\n]{1,120})\]\((member|task|project|guest):([0-9a-f-]{36})\)/g;
+
+/** A task guest that "@" can tag in this task's Diskusi (docs/TASKS.md → "Tamu task"). */
+export type GuestOption = { id: string; label: string; sub?: string };
 
 /** Renders a comment body: [b]/[i]/[u]/[c=#hex] formatting, mention chips + clickable links. */
 export function CommentBody({ text, ctx, onOpenTask, files, onOpenFile }: { text: string; ctx: TasksCtx; onOpenTask: (t: Task) => void; files?: Map<string, DriveFile>; onOpenFile?: (f: DriveFile) => void }) {
@@ -261,6 +265,13 @@ function Chip({ kind, id, label, ctx, onOpenTask }: { kind: Kind; id: string; la
       </Box>
     );
   }
+  if (kind === "guest") {
+    return (
+      <Box component="span" sx={{ ...base, bgcolor: "#F3E8FD", color: "#8430CE" }}>
+        <PersonOutlineRounded sx={{ fontSize: 13 }} />@{label}
+      </Box>
+    );
+  }
   return <PersonChip id={id} label={label} ctx={ctx} base={base} />;
 }
 
@@ -311,6 +322,7 @@ export const MentionInput = forwardRef<MentionInputHandle, {
   newlineOnEnter?: boolean; // Enter adds a line (brief) instead of sending (comment)
   popupBelow?: boolean; // the @ list opens under the box
   kinds?: Kind[]; // what "@" can tag (default: people, tasks and projects)
+  guests?: GuestOption[]; // this task's guests (a "Tamu" group in the @ list)
   inputSx?: object;
   ariaLabel?: string;
   maxRows?: number; // how tall the box grows before it scrolls
@@ -318,7 +330,7 @@ export const MentionInput = forwardRef<MentionInputHandle, {
   onFiles?: (files: File[]) => void; // pasted / dropped files
   onRemoveFile?: (id: string) => void; // the × on a block
   onOpenFile?: (id: string) => void;
-}>(function MentionInput({ value, onChange, onSubmit, ctx, currentTaskId, placeholder, minRows, newlineOnEnter, popupBelow, kinds, inputSx, ariaLabel, maxRows, files, onFiles, onRemoveFile, onOpenFile }, ref) {
+}>(function MentionInput({ value, onChange, onSubmit, ctx, currentTaskId, placeholder, minRows, newlineOnEnter, popupBelow, kinds, guests, inputSx, ariaLabel, maxRows, files, onFiles, onRemoveFile, onOpenFile }, ref) {
   const root = useRef<HTMLDivElement | null>(null);
   const emitted = useRef<string | null>(null); // last value this editor produced
   const saved = useRef<Range | null>(null); // selection kept while toolbar popovers have focus
@@ -545,9 +557,10 @@ export const MentionInput = forwardRef<MentionInputHandle, {
       .slice(0, 5)
       .map((t) => ({ kind: "task" as const, id: t.id, label: t.title, sub: t.parent_id ? ctx.all.find((x) => x.id === t.parent_id)?.title : ctx.projectById.get(t.project_id ?? "")?.name }));
     const projects = ctx.projects.filter((p) => p.status !== "parked" && hit(p.name)).slice(0, 3).map((p) => ({ kind: "project" as const, id: p.id, label: p.name }));
-    const all = [...people, ...tasks, ...projects];
-    return kinds ? all.filter((o) => kinds.includes(o.kind)) : all;
-  }, [query, ctx, currentTaskId, kinds]);
+    const tamu = (guests ?? []).filter((g) => hit(g.label) || hit(g.sub ?? "")).slice(0, 5).map((g) => ({ kind: "guest" as const, id: g.id, label: g.label, sub: g.sub ?? "Tamu" }));
+    const all = [...people, ...tamu, ...tasks, ...projects];
+    return kinds ? all.filter((o) => o.kind === "guest" || kinds.includes(o.kind)) : all;
+  }, [query, ctx, currentTaskId, kinds, guests]);
 
   const choose = (o: Option) => {
     if (!query) return;
@@ -595,7 +608,7 @@ export const MentionInput = forwardRef<MentionInputHandle, {
     setPos(goBelow ? { top: caret.bottom - b.top + 6, maxH: Math.max(140, Math.min(300, below)) } : { bottom: b.bottom - caret.top + 6, maxH: Math.max(140, Math.min(300, above)) });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, query?.text]);
-  const groupTitle: Record<Kind, string> = { member: "Orang", task: "Task", project: "Project" };
+  const groupTitle: Record<Kind, string> = { member: "Orang", guest: "Tamu", task: "Task", project: "Project" };
   const empty = !stripFormat(value).trim() && !hasBlocks;
   const lineH = 1.5;
 
@@ -734,6 +747,10 @@ export const MentionInput = forwardRef<MentionInputHandle, {
               >
                 {o.kind === "member" ? (
                   <MemberAvatar member={ctx.memberById.get(o.id)} size={24} />
+                ) : o.kind === "guest" ? (
+                  <Box sx={{ width: 24, height: 24, borderRadius: "50%", bgcolor: "#F3E8FD", color: "#8430CE", display: "grid", placeItems: "center" }}>
+                    <PersonOutlineRounded sx={{ fontSize: 16 }} />
+                  </Box>
                 ) : o.kind === "project" ? (
                   <Box sx={{ width: 24, display: "grid", placeItems: "center" }}>
                     <ProjectMark project={ctx.projectById.get(o.id)} size={16} />

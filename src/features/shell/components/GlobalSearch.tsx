@@ -53,7 +53,7 @@ const fmtDate = (iso: string | null) => (iso ? `${Number(iso.slice(8, 10))} ${MO
 /** Stored brief text → plain words (no mention tokens, tags, file blocks). */
 const plain = (s: string) =>
   s
-    .replace(/@\[([^\]]+)\]\((?:member|task|project):[0-9a-f-]+\)/g, "@$1")
+    .replace(/@\[([^\]]+)\]\((?:member|task|project|guest):[0-9a-f-]+\)/g, "@$1")
     .replace(/\[\[(?:file|reply):[0-9a-f-]+\]\]/g, " ")
     .replace(/\[(?:\/?(?:b|i|u|c)|c=#[0-9a-fA-F]{6})\]/g, "")
     .replace(/\s+/g, " ")

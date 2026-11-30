@@ -65,6 +65,7 @@ export function PreviewDialog({
   onChanged,
   files,
   onNavigate,
+  noDriveLink,
 }: {
   file: DriveFile | null;
   onClose: () => void;
@@ -72,6 +73,8 @@ export function PreviewDialog({
   /** The set this file belongs to (e.g. one comment's attachments): adds ‹ › buttons and ←/→ keys. */
   files?: DriveFile[];
   onNavigate?: (f: DriveFile) => void;
+  /** Hide "Buka di Google Drive" (task guests have no Drive access; Download still works). */
+  noDriveLink?: boolean;
 }) {
   const [frameLoading, setFrameLoading] = useState(true);
 
@@ -221,6 +224,7 @@ export function PreviewDialog({
           <StatusBadge file={file} />
           {gid && (
             <>
+              {!noDriveLink && (<>
               <Button
                 size="small"
                 startIcon={<OpenInNewRounded />}
@@ -240,6 +244,7 @@ export function PreviewDialog({
               >
                 <OpenInNewRounded />
               </IconButton>
+              </>)}
               <Button
                 size="small"
                 variant="contained"

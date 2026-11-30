@@ -74,7 +74,9 @@ People outside the team can be given access to **one or more specific tasks**, a
   `/guest/<taskId>`, `/t/<slug>` and `/api/drive/files/<id>/content`; any other page redirects to `/guest`,
   any other API answers 403.
 - **What a guest sees:** `/guest` is a read-only board of their shared tasks (`guest_board()`, migration 040: same
-  cards as the team board; click opens the task). `/guest/<taskId>`
+  cards as the team board). A card opens the **same task dialog** as the team (`TaskDialog` with `guest` =
+  `guestTaskApi`, migration 041): properties, brief and checklist are read-only, no Share/Hapus; the Diskusi works
+  like the team's (send, reply, edit/delete own, attach, tag people and this task's guests). `/guest/<id>` opens it. `/guest/<taskId>`
   shows title, project, status, deadline, PIC, brief, checklist (read-only), the task's files, and the Diskusi.
   They can post messages with file attachments (migration 038), @-tag teammates (migration 039; the teammate
   gets the usual "menandai kamu" notification, no Chat Tim card since Chat Tim is team-only) and delete their own. Team names and photos are
@@ -93,5 +95,8 @@ People outside the team can be given access to **one or more specific tasks**, a
   `{task_id, draft: true}` only if Google says it was just created in that folder and the dashboard doesn't have it
   yet (so an existing Google file can't be attached by id). `guest_add_comment` keeps `[[file:id]]` blocks only for
   this task's draft files and links them to the message (`comment_id`); other file blocks are dropped.
+- **Tagging guests:** `@[name](guest:<task_guests.id>)`. In a shared task's Diskusi the "@" list has a "Tamu" group
+  (team and guests). A trigger on `task_comments` turns a guest tag into plain "@name" in any task that guest isn't
+  invited to. Guests get no notifications (no email/inbox for them yet); the tag shows in the Diskusi.
 - Guests' messages fire the normal comment notifications for the team. Guests get no notifications and no
   realtime (the guest page polls every 15 s).

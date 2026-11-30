@@ -48,7 +48,7 @@ import ReplyRounded from "@mui/icons-material/ReplyRounded";
 import { useAccount } from "@/features/accounts/account";
 import { toastError, toastSuccess } from "@/components/ui/Toast";
 import { formatRelative } from "@/features/drive/format";
-import { addComment, createTask, deleteComment, updateComment, deleteTask, listComments, saveMember, saveProject, updateTask } from "../api";
+import { addComment as teamAddComment, createTask, deleteComment as teamDeleteComment, updateComment as teamUpdateComment, deleteTask, listComments as teamListComments, saveMember, saveProject, updateTask } from "../api";
 import { picsOf, projectsOf, type Task, type TaskComment, type TaskInput } from "../types";
 import { PRIORITIES, STATUSES } from "../types";
 import type { TasksCtx } from "./TasksApp";
@@ -57,11 +57,12 @@ import { PROJECT_COLORS } from "./TeamDialog";
 import { AttachmentGrid, AttachPicker, DropZone } from "./Attachments";
 import { GuestsDialog, useIsAdmin } from "./GuestsDialog";
 import { fileIdsIn } from "./InlineFiles";
-import { commentIdOf, isDraft, linkToComment, listAttachments, removeAttachment, uploadOne } from "../attachments";
+import { commentIdOf, isDraft, linkToComment as teamLinkToComment, listAttachments as teamListAttachments, removeAttachment as teamRemoveAttachment, uploadOne as teamUploadOne } from "../attachments";
 import { SwapIn } from "@/components/ui/AutoHeight";
 import { DatePill } from "./DatePicker";
 import { ConfirmDialog } from "@/features/drive/components/DriveDialogs";
-import { CommentBody, MentionInput, stripFormat, type MentionInputHandle } from "./Mentions";
+import { CommentBody, MentionInput, stripFormat, type GuestOption, type MentionInputHandle } from "./Mentions";
+import { createClient } from "@/lib/supabase/client";
 import { FormatBar } from "./FormatBar";
 import { SoftTransition } from "@/components/ui/SoftTransition";
 import { useTeamChat } from "@/features/team-chat/TeamChat";
@@ -108,6 +109,28 @@ function withPics<T extends Record<string, unknown>>(payload: T, supports: boole
   return out as T;
 }
 
+/**
+ * Task guests (docs/TASKS.md → "Tamu task") open the same dialog, read-only except the Diskusi. Their data goes
+ * through these calls (database functions that check the task), never the team's tables.
+ */
+export interface GuestTaskApi {
+  listComments: (taskId: string) => Promise<TaskComment[]>;
+  addComment: (taskId: string, body: string) => Promise<string>;
+  updateComment: (id: string, body: string) => Promise<void>;
+  deleteComment: (id: string) => Promise<void>;
+  listAttachments: (taskId: string) => Promise<DriveFile[]>;
+  uploadOne: (file: File, metadata: Record<string, unknown>, onPct?: (pct: number) => void) => Promise<DriveFile>;
+  removeDraft: (fileId: string) => Promise<void>;
+  listGuests: (taskId: string) => Promise<GuestOption[]>;
+}
+
+/** The guests of a shared task, for "@" in its Diskusi (team side; needs SQL 041 for task_guests.id). */
+async function teamListGuests(taskId: string): Promise<GuestOption[]> {
+  const { data, error } = await createClient().from("task_guests").select("id, email").eq("task_id", taskId).order("created_at");
+  if (error) return [];
+  return ((data ?? []) as { id: string; email: string }[]).map((g) => ({ id: g.id, label: g.email.split("@")[0], sub: `Tamu · ${g.email}` }));
+}
+
 export function TaskDialog({
   open,
   task,
@@ -116,6 +139,7 @@ export function TaskDialog({
   onOpenTask,
   onClose,
   onChanged,
+  guest,
 }: {
   open: boolean;
   task: Task | null;
@@ -124,7 +148,20 @@ export function TaskDialog({
   onOpenTask: (t: Task) => void;
   onClose: () => void;
   onChanged: () => void;
+  /** Set for a task guest: everything but the Diskusi is read-only. */
+  guest?: GuestTaskApi;
 }) {
+  const ro = !!guest;
+  const listComments = guest ? guest.listComments : teamListComments;
+  const addComment = guest ? guest.addComment : teamAddComment;
+  const updateComment = guest ? guest.updateComment : teamUpdateComment;
+  const deleteComment = guest ? guest.deleteComment : teamDeleteComment;
+  const listAttachments = guest ? guest.listAttachments : teamListAttachments;
+  const uploadOne = guest ? guest.uploadOne : teamUploadOne;
+  const linkToComment = guest ? async () => {} : teamLinkToComment; // a guest's files are linked when the message is saved
+  const removeAttachment = guest ? guest.removeDraft : teamRemoveAttachment;
+  const listGuests = guest ? guest.listGuests : teamListGuests;
+  const [guests, setGuests] = useState<GuestOption[]>([]); // taggable in the Diskusi of a shared task
   const mobile = useMediaQuery("(max-width:700px)");
   const [form, setForm] = useState<Form>(EMPTY);
   const [saving, setSaving] = useState(false);
@@ -196,6 +233,8 @@ export function TaskDialog({
     if (task) {
       listComments(task.id).then(setComments).catch(() => setComments([]));
       listAttachments(task.id).then(setFiles).catch(() => setFiles([]));
+      if (!task.parent_id) listGuests(task.id).then(setGuests).catch(() => setGuests([]));
+      else setGuests([]);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, taskId]);
@@ -319,6 +358,7 @@ export function TaskDialog({
   };
   const flushRef = useRef<() => void>(() => {});
   flushRef.current = () => {
+    if (ro) return;
     const d = autoPayload();
     if (d && live) ctx.patch(live, d);
   };
@@ -557,7 +597,7 @@ export function TaskDialog({
           <Typography sx={{ fontSize: "0.8125rem", color: "#5F6368", pl: 1 }}>{live ? "Detail task" : "Task baru"}</Typography>
         )}
         <Box sx={{ flex: 1 }} />
-        {live && <ShareTask task={live} ctx={ctx} />}
+        {live && !ro && <ShareTask task={live} ctx={ctx} />}
         <IconButton onClick={close} aria-label="Tutup">
           <CloseRounded />
         </IconButton>
@@ -575,12 +615,13 @@ export function TaskDialog({
                 value={form.title}
                 onChange={(e) => set("title", e.target.value.replace(/\n/g, " "))}
                 placeholder="Judul task"
+                readOnly={ro}
                 sx={{ fontSize: "1.375rem", fontWeight: 500, color: "#1F1F1F", mb: 1 }}
                 inputProps={{ "aria-label": "Judul task" }}
               />
 
               {/* Properties: label on the left, the value as a clickable pill */}
-              <Box sx={{ display: "flex", flexDirection: "column", mb: 2.5 }}>
+              <Box sx={{ display: "flex", flexDirection: "column", mb: 2.5, ...(ro ? { pointerEvents: "none" } : {}) }} aria-readonly={ro || undefined}>
                 <PropRow icon={<CircleRounded />} label="Status">
                   <Select
                     value={form.status}
@@ -817,7 +858,7 @@ export function TaskDialog({
                   Brief{taskFiles.length ? ` · ${taskFiles.length} lampiran` : ""}
                 </SectionToggle>
                 <Box sx={{ flex: 1 }} />
-                {!editingNote && (
+                {!editingNote && !ro && (
                   <Button
                     size="small"
                     startIcon={<EditRounded sx={{ fontSize: "15px !important" }} />}
@@ -832,7 +873,7 @@ export function TaskDialog({
                 )}
               </Box>
               <Collapse in={openBrief || editingNote} timeout={220}>
-              <DropZone onDrop={(l) => void uploadInline("brief", l)} disabled={!live}>
+              <DropZone onDrop={(l) => void uploadInline("brief", l)} disabled={!live || ro}>
                 <Box sx={editingNote ? undefined : { bgcolor: "#FAFBFC", border: "1px solid #E3E6EA", borderRadius: "12px", px: 1.5, py: 1.25 }}>
                   {editingNote ? (
                     <Box sx={{ position: "relative", zIndex: 3, border: "1px solid #A8C7FA", borderRadius: "12px", bgcolor: "#fff", transition: "border-color 150ms, box-shadow 150ms", "&:focus-within": { borderColor: "#0B57D0", boxShadow: "0 0 0 1px #0B57D0" }, animation: "oc-rise 200ms cubic-bezier(0.22, 1, 0.36, 1) both" }}>
@@ -896,7 +937,9 @@ export function TaskDialog({
                       </Box>
                     </Box>
                   ) : form.description.trim() ? (
-                    <BriefText text={form.description} onEdit={startBrief} render={(t) => <CommentBody text={t} ctx={ctx} onOpenTask={onOpenTask} files={fileMap} onOpenFile={openBriefFile} />} />
+                    <BriefText text={form.description} onEdit={ro ? () => {} : startBrief} render={(t) => <CommentBody text={t} ctx={ctx} onOpenTask={onOpenTask} files={fileMap} onOpenFile={openBriefFile} />} />
+                  ) : ro ? (
+                    <Box sx={{ py: 0.5, fontSize: "0.875rem", color: "#9AA0A6" }}>Belum ada brief.</Box>
                   ) : (
                     <Box component="button" type="button" onClick={startBrief} sx={{ display: "block", width: "100%", textAlign: "left", border: "none", bgcolor: "transparent", fontFamily: "inherit", p: 0, py: 0.5, fontSize: "0.875rem", color: "#9AA0A6", cursor: "text" }}>
                       Belum ada brief. Klik untuk menulis tujuan, detail, atau hasil yang diharapkan.
@@ -904,7 +947,7 @@ export function TaskDialog({
                   )}
                   {!editingNote && looseBriefFiles.length > 0 && (
                     <Box sx={{ pt: 1.25 }}>
-                      <AttachmentGrid files={looseBriefFiles} size={72} onOpen={openBriefFile} onRemove={askRemoveFile} />
+                      <AttachmentGrid files={looseBriefFiles} size={72} onOpen={openBriefFile} onRemove={ro ? undefined : askRemoveFile} />
                     </Box>
                   )}
                 </Box>
@@ -925,8 +968,8 @@ export function TaskDialog({
                       const d = s.status === "done";
                       return (
                         <Box key={s.id} sx={{ display: "flex", alignItems: "center", gap: 0.5, pr: 1, borderBottom: "1px solid #EEF1F4", "&:hover": { bgcolor: "#F8FAFD" } }}>
-                          <Checkbox size="small" checked={d} onChange={(e) => ctx.patch(s, { status: e.target.checked ? "done" : "todo" })} slotProps={{ input: { "aria-label": `Selesai: ${s.title}` } }} />
-                          <Box component="button" type="button" onClick={() => onOpenTask(s)} sx={{ flex: 1, minWidth: 0, textAlign: "left", border: "none", bgcolor: "transparent", fontFamily: "inherit", cursor: "pointer", py: 1, fontSize: "0.875rem", color: d ? "#5F6368" : "#1F1F1F", textDecoration: d ? "line-through" : "none" }}>
+                          <Checkbox size="small" checked={d} readOnly={ro} onChange={(e) => !ro && ctx.patch(s, { status: e.target.checked ? "done" : "todo" })} sx={ro ? { pointerEvents: "none" } : undefined} slotProps={{ input: { "aria-label": `Selesai: ${s.title}` } }} />
+                          <Box component="button" type="button" onClick={() => !ro && onOpenTask(s)} sx={{ flex: 1, minWidth: 0, textAlign: "left", border: "none", bgcolor: "transparent", fontFamily: "inherit", cursor: ro ? "default" : "pointer", py: 1, fontSize: "0.875rem", color: d ? "#5F6368" : "#1F1F1F", textDecoration: d ? "line-through" : "none" }}>
                             {s.title}
                           </Box>
                           <Box sx={{ display: { xs: "none", sm: "inline-flex" }, mr: 0.5 }}>
@@ -938,6 +981,7 @@ export function TaskDialog({
                             </Box>
                           )}
                           <MemberAvatar member={s.assignee_id ? ctx.memberById.get(s.assignee_id) : undefined} size={22} />
+                          {!ro && (<>
                           <Box
                             component="button"
                             type="button"
@@ -984,9 +1028,12 @@ export function TaskDialog({
                           >
                             <DeleteRounded sx={{ fontSize: 18 }} />
                           </IconButton>
+                          </>)}
                         </Box>
                       );
                     })}
+                    {subs.length === 0 && ro && <Box sx={{ px: 1.5, py: 1, fontSize: "0.8125rem", color: "#9AA0A6" }}>Belum ada checklist.</Box>}
+                    {!ro && (
                     <Box sx={{ display: "flex", alignItems: "center", gap: 1, px: 1.5, py: 0.75 }}>
                       <AddRounded sx={{ fontSize: 18, color: "#5F6368" }} />
                       <InputBase
@@ -1003,6 +1050,7 @@ export function TaskDialog({
                         sx={{ fontSize: "0.875rem" }}
                       />
                     </Box>
+                    )}
                   </Box>
                   </Collapse>
                 </Box>
@@ -1066,6 +1114,7 @@ export function TaskDialog({
                           onChange={(v) => setEditing((e) => (e ? { ...e, text: v } : e))}
                           onSubmit={() => void saveEdit()}
                           ctx={ctx}
+                          guests={guests}
                           currentTaskId={live?.id}
                           ariaLabel="Edit pesan"
                           maxRows={12}
@@ -1133,7 +1182,7 @@ export function TaskDialog({
                     )}
                     {cfiles.some((f) => !cbody.includes(f.id)) && (
                       <Box sx={{ mt: 0.75 }}>
-                        <AttachmentGrid files={cfiles.filter((f) => !cbody.includes(f.id))} size={72} onOpen={(f) => openPreview(f, cfiles)} onRemove={askRemoveFile} />
+                        <AttachmentGrid files={cfiles.filter((f) => !cbody.includes(f.id))} size={72} onOpen={(f) => openPreview(f, cfiles)} onRemove={ro ? undefined : askRemoveFile} />
                       </Box>
                     )}
                     {editing?.id !== c.id && (
@@ -1147,6 +1196,7 @@ export function TaskDialog({
                             <EditRounded sx={{ fontSize: 14 }} />
                           </CommentAction>
                         )}
+                        {(!ro || mine) && (
                         <CommentAction
                           label="Hapus"
                           danger
@@ -1167,6 +1217,7 @@ export function TaskDialog({
                         >
                           <DeleteRounded sx={{ fontSize: 14 }} />
                         </CommentAction>
+                        )}
                       </Box>
                     )}
                   </Box>
@@ -1204,8 +1255,10 @@ export function TaskDialog({
                       onChange={setComment}
                       onSubmit={() => void sendComment()}
                       ctx={ctx}
+                      guests={guests}
+                      kinds={ro ? ["member"] : undefined}
                       currentTaskId={live.id}
-                      placeholder="Tulis di diskusi… ketik @ untuk tag orang, task, atau project"
+                      placeholder={ro ? "Tulis di diskusi… ketik @ untuk tag orang" : "Tulis di diskusi… ketik @ untuk tag orang, task, atau project"}
                       inputSx={{ fontSize: "0.75rem", minHeight: "2.8em" }}
                     />
                   </Box>
@@ -1238,7 +1291,9 @@ export function TaskDialog({
 
       {/* Footer: an existing task saves itself, so only Hapus is left (on the right); a new one still needs "Buat tugas". */}
       <Box sx={{ display: "flex", alignItems: "center", gap: 1, px: 3, py: 1.25, borderTop: "1px solid #E0E3E7", bgcolor: "#fff", flexShrink: 0 }}>
-        {live ? (
+        {ro ? (
+          <Typography sx={{ fontSize: "0.75rem", color: "#80868B" }}>Kamu melihat task ini sebagai tamu. Kamu bisa ikut Diskusi.</Typography>
+        ) : live ? (
           <>
             <Typography sx={{ fontSize: "0.75rem", color: "#80868B", display: "flex", alignItems: "center", gap: 0.5 }}>
               <CheckRounded sx={{ fontSize: 14 }} /> {dirty ? "Menyimpan…" : "Perubahan tersimpan otomatis"}
@@ -1288,7 +1343,7 @@ export function TaskDialog({
           if (a) await a.run();
         }}
       />
-      <PreviewDialog file={preview} files={previewSet} onNavigate={setPreview} onClose={() => setPreview(null)} onChanged={() => void reloadFiles()} />
+      <PreviewDialog file={preview} files={previewSet} onNavigate={setPreview} onClose={() => setPreview(null)} onChanged={() => void reloadFiles()} noDriveLink={ro} />
     </Dialog>
   );
 }
@@ -1435,7 +1490,7 @@ function splitReply(body: string): { replyId: string | null; text: string } {
 }
 /** Comment text for quotes: no reply marker, mentions as "@Name". */
 function plainComment(body: string) {
-  const t = stripFormat(splitReply(body).text).replace(/@\[([^\]]+)\]\((member|task|project):[0-9a-f-]+\)/g, "@$1");
+  const t = stripFormat(splitReply(body).text).replace(/@\[([^\]]+)\]\((member|task|project|guest):[0-9a-f-]+\)/g, "@$1");
   return t === "Lampiran" ? "📎 Lampiran" : t;
 }
 /** Scrolls to a comment and flashes it. */

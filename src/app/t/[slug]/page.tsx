@@ -17,7 +17,7 @@ type Row = { id: string; title: string; updated_at: string; due_date: string | n
 function plain(s: string): string {
   return s
     .replace(/^\[\[reply:[0-9a-f-]+\]\]\s*/, "")
-    .replace(/@\[([^\]]+)\]\((?:member|task|project):[0-9a-f-]+\)/g, "@$1")
+    .replace(/@\[([^\]]+)\]\((?:member|task|project|guest):[0-9a-f-]+\)/g, "@$1")
     .replace(/\[\[file:[0-9a-f-]{36}\]\]/g, " ")
     .replace(/\[(?:\/?(?:b|i|u|c)|c=#[0-9a-fA-F]{6})\]/g, "")
     .replace(/\s+/g, " ")
