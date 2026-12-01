@@ -36,4 +36,4 @@ Same auth as every `/api/ingest/*` route (`Authorization: Bearer <agent key>`, `
 }
 ```
 
-`plan` replaces the whole plan for the agent; `posts` upserts by slug; `snapshot` upserts by day. Every call also updates the agent's heartbeat. Shapes: `src/lib/ingest/schemas.ts` (`contentSchema`) and `src/features/content/types.ts`. Schema: `supabase/migrations/037_content_monitoring.sql`.
+`plan` replaces the whole plan for the agent; `posts` upserts by slug; `snapshot` upserts by day. Every call also updates the agent's heartbeat. Shapes: `src/lib/ingest/schemas.ts` (`contentSchema`) and `src/features/content/types.ts`. Schema: `supabase/migrations/042_content_monitoring.sql`.
