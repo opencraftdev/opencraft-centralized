@@ -70,3 +70,11 @@ export const ConnectIcon = (p: P) => (
     <path className="ic-a" d="M12.9 8.6 9.6 12.4h2.2l-.7 3 3.3-3.8h-2.2z" />
   </Svg>
 );
+
+export const ContentIcon = (p: P) => (
+  <Svg {...p}>
+    <rect className="ic-b" x="2.5" y="2.5" width="19" height="19" rx="4" />
+    <path className="ic-a" d="M6.2 16.6l3.3-3.6a1.1 1.1 0 0 1 1.55-.06l1.9 1.75 3.9-4.6a1.1 1.1 0 1 1 1.7 1.42l-4.65 5.5a1.1 1.1 0 0 1-1.6.1l-1.86-1.7-2.62 2.86a1.1 1.1 0 0 1-1.62-1.5z" />
+    <rect className="ic-a" x="6" y="5.6" width="7.5" height="2.2" rx="1.1" />
+  </Svg>
+);

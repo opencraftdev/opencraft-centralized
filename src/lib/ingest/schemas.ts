@@ -66,6 +66,68 @@ export const documentSchema = z.object({
   generated_at: isoDate.optional(),
 });
 
+// Content & SEO (docs/CONTENT.md): the blogpost-automation agent pushes everything in one call.
+// Any part may be omitted; `plan`, when present, replaces the whole plan.
+const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const jsonObject = z.record(z.string(), z.unknown());
+
+export const contentSchema = z.object({
+  slug,
+  run: z
+    .object({
+      external_id: z.string().min(1).max(128),
+      status: z.enum(["running", "succeeded", "failed"]),
+      items_processed: z.number().int().min(0).optional(),
+      duration_ms: z.number().int().min(0).optional(),
+      error_msg: z.string().max(4000).optional(),
+      started_at: isoDate.optional(),
+      finished_at: isoDate.optional(),
+    })
+    .optional(),
+  posts: z
+    .array(
+      z.object({
+        slug: z.string().min(1).max(128),
+        title: z.string().min(1).max(256),
+        description: z.string().max(400).default(""),
+        category: z.string().max(64).default(""),
+        keywords: z.array(z.string().max(128)).max(20).default([]),
+        source_queries: z.array(z.string().max(256)).max(20).default([]),
+        url: z.string().url().max(512),
+        cover_url: z.string().url().max(512).optional(),
+        word_count: z.number().int().min(0).optional(),
+        published_on: day,
+      }),
+    )
+    .max(500)
+    .optional(),
+  plan: z
+    .array(
+      z.object({
+        id: z.string().min(1).max(128),
+        title: z.string().min(1).max(256),
+        primary_keyword: z.string().max(128).default(""),
+        category: z.string().max(64).default(""),
+        source: z.enum(["opportunity", "query", "backlog", "manual"]).default("backlog"),
+        rationale: z.string().max(1000).default(""),
+        impressions: z.number().int().min(0).nullish(),
+        avg_position: z.number().min(0).nullish(),
+        target_date: day.nullish(),
+        status: z.enum(["planned", "writing", "published", "skipped"]).default("planned"),
+      }),
+    )
+    .max(50)
+    .optional(),
+  snapshot: z
+    .object({
+      captured_on: day,
+      gsc: jsonObject,
+      ga4: jsonObject,
+    })
+    .optional(),
+});
+
+export type ContentPayload = z.infer<typeof contentSchema>;
 export type HeartbeatPayload = z.infer<typeof heartbeatSchema>;
 export type RunPayload = z.infer<typeof runSchema>;
 export type MetricPayload = z.infer<typeof metricSchema>;
