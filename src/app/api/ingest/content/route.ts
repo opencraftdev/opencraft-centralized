@@ -25,13 +25,14 @@ export async function POST(req: Request) {
         .eq("agent_id", agent.id)
         .eq("external_id", r.external_id)
         .maybeSingle();
+      // Only send what the agent reported, so column defaults (e.g. items_processed = 0) apply.
       const row = {
         agent_id: agent.id,
         external_id: r.external_id,
         status: r.status,
-        items_processed: r.items_processed ?? null,
-        duration_ms: r.duration_ms ?? null,
-        error_msg: r.error_msg ?? null,
+        ...(r.items_processed != null ? { items_processed: r.items_processed } : {}),
+        ...(r.duration_ms != null ? { duration_ms: r.duration_ms } : {}),
+        ...(r.error_msg != null ? { error_msg: r.error_msg } : {}),
         ...(r.started_at ? { started_at: r.started_at } : {}),
         ...(r.status !== "running" ? { finished_at: r.finished_at ?? now } : {}),
       };
