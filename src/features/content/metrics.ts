@@ -36,8 +36,9 @@ export type Series = { points: Point[]; total: number | null; previous: number |
 export function series(metric: MetricKey, days: RangeDays, gsc: GscSnapshot, ga4: Ga4Snapshot): Series {
   if (metric === "sessions") {
     const raw = ga4.daily ?? [];
-    const end = raw.length ? raw[raw.length - 1].date : null;
-    if (!end) return { points: [], total: null, previous: null, hasData: false, end: null };
+    // The window always ends at the snapshot's "yesterday", so days without tracking show as 0, not a shifted range.
+    const end = ga4.range?.end ?? (raw.length ? raw[raw.length - 1].date : null);
+    if (!end || !raw.length) return { points: [], total: null, previous: null, hasData: false, end: null };
     const all = fillDays(raw, end, days * 2, (date) => ({ date, users: 0, sessions: 0, views: 0 }));
     const firstData = raw[0].date;
     const cur = all.slice(days);
