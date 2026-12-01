@@ -1,4 +1,4 @@
-// The metric tabs on /content: one metric at a time, one y-axis (docs/CONTENT.md).
+// The metric tabs on /content: one metric at a time, one y-axis (docs/SEO.md).
 // Totals are computed from the daily series for the selected range, so the numbers and the chart always agree.
 import type { Ga4Snapshot, GscSnapshot } from "./types";
 

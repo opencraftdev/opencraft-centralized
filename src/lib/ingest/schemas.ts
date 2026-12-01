@@ -66,7 +66,7 @@ export const documentSchema = z.object({
   generated_at: isoDate.optional(),
 });
 
-// Content & SEO (docs/CONTENT.md): the blogpost-automation agent pushes everything in one call.
+// Content & SEO (docs/SEO.md): the blogpost-automation agent pushes everything in one call.
 // Any part may be omitted; `plan`, when present, replaces the whole plan.
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const jsonObject = z.record(z.string(), z.unknown());

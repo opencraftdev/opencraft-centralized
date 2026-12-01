@@ -4,7 +4,7 @@ import { contentSchema } from "@/lib/ingest/schemas";
 
 export const runtime = "nodejs";
 
-// POST /api/ingest/content (docs/CONTENT.md)
+// POST /api/ingest/content (docs/SEO.md)
 // The blogpost-automation agent reports, in one call, any of:
 //   run       open/close a row in agent_runs (keyed by external_id)
 //   posts     upsert published posts (content_posts)

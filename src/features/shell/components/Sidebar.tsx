@@ -44,7 +44,7 @@ const sections: { title: string; items: NavItem[] }[] = [
       { href: "/documents", label: "Document", icon: <DocsIcon /> },
       { href: "/finance", label: "Finance", icon: <FinanceIcon /> },
       { href: "/scrapers", label: "Scrapers", icon: <ScrapersIcon /> },
-      { href: "/content", label: "Content", icon: <ContentIcon /> },
+      { href: "/seo", label: "SEO", icon: <ContentIcon /> },
     ],
   },
 ];

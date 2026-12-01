@@ -23,7 +23,7 @@ It is intentionally a **viewer**, not a control plane. See [docs/ARCHITECTURE.md
 | Social Media Automation | `social-media-automation` | Generates & publishes short-form video / image posts | _(its own repo)_ |
 | Document Agent | `document-agent` | Generates documents for internal tools | [document-agent](https://github.com/opencraftdev/document-agent) |
 | Comment Bot | `comment-bot` | Auto-comments / replies on social media | _(its own repo)_ |
-| Blogpost Automation | `blogpost-automation` | Writes & publishes Indonesian SEO posts to ocraft.id/blog (runs on opencraft-vps); shown on **/content** ([docs/CONTENT.md](docs/CONTENT.md)) | [landing-pages-v2](https://github.com/opencraftdev/landing-pages-v2) |
+| Blogpost Automation | `blogpost-automation` | Writes & publishes Indonesian SEO posts to ocraft.id/blog (runs on opencraft-vps); shown on **/seo** ([docs/SEO.md](docs/SEO.md)) | [landing-pages-v2](https://github.com/opencraftdev/landing-pages-v2) |
 
 Each agent is the **owner of its own data**. The dashboard never reaches into an agent's repo or
 runtime — agents **push** their metrics to a shared store, and the dashboard **reads** from it.
@@ -67,7 +67,7 @@ Start with the architecture, then pick the doc you need:
 | [docs/METRICS.md](docs/METRICS.md) | Look up the catalog of metrics (common + per-agent) |
 | [docs/DATA-MODEL.md](docs/DATA-MODEL.md) | See the Supabase schema for the metrics store |
 | [docs/INTEGRATION.md](docs/INTEGRATION.md) | Onboard a new agent so it shows up on the dashboard |
-| [docs/CONTENT.md](docs/CONTENT.md) | See how the Content page (blog plan + Search Console + GA4) gets its data |
+| [docs/SEO.md](docs/SEO.md) | See how the SEO page (blog plan + Search Console + GA4) gets its data |
 
 ---
 

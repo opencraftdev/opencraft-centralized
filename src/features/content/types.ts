@@ -1,4 +1,4 @@
-// Content & SEO monitoring (docs/CONTENT.md). Shapes of what the blogpost-automation agent pushes.
+// Content & SEO monitoring (docs/SEO.md). Shapes of what the blogpost-automation agent pushes.
 
 export type GscTotals = { clicks: number; impressions: number; ctr: number; position: number };
 export type GscRow = GscTotals & { key: string };

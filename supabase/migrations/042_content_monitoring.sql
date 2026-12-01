@@ -1,4 +1,4 @@
--- Content & SEO monitoring (docs/CONTENT.md). Read-only for the team; written only by the
+-- Content & SEO monitoring (docs/SEO.md). Read-only for the team; written only by the
 -- blogpost-automation agent through POST /api/ingest/content (service role). Safe to run more than once.
 --   content_posts      one row per published blog post on ocraft.id/blog
 --   content_plan       the agent's upcoming topics, replaced on every push

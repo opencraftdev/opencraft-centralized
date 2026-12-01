@@ -1,6 +1,6 @@
-# Content: blog planning & SEO monitoring
+# SEO: blog planning & search monitoring
 
-The **Content** page (`/content`, sidebar → Operational) shows the blog bot's content plan and how ocraft.id performs on Google. Like the rest of the dashboard it is **read-only**: the `blogpost-automation` agent pushes everything; the page only reads it.
+The **SEO** page (`/seo`, sidebar → Operational; `/content` redirects here) shows the blog bot's content plan and how ocraft.id performs on Google. Like the rest of the dashboard it is **read-only**: the `blogpost-automation` agent pushes everything; the page only reads it.
 
 ## Where the data comes from
 
@@ -14,7 +14,7 @@ opencraft-vps  ~/blog-agent
 Supabase (central-apps)  content_posts · content_plan · content_snapshots · agent_runs
         │  RLS: allow-listed users read
         ▼
-/content  Ringkasan · Rencana konten · Artikel · Pencarian
+/seo      Ringkasan · Rencana konten · Artikel · Pencarian
 ```
 
 - **Search Console**: property `https://ocraft.id/`, via service account `blog-bot@opencraft-blog-bot.iam.gserviceaccount.com` (Full user). Data lags ~3 days. Totals are the last 28 days vs the 28 before; the daily chart covers 90 days.

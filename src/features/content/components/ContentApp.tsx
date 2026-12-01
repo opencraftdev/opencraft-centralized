@@ -20,8 +20,9 @@ import { EASE_OUT, SPRING } from "@/components/ui/motion";
 import { fmtDate, fmtDateTime, nextRun, type ContentData } from "../types";
 import { MetricPanel } from "./MetricPanel";
 import { PlanBoard, PostsGrid, RunsList, SearchColumns } from "./ContentViews";
+import { PlanDialog } from "./PlanDialog";
 
-// /content (docs/CONTENT.md), in the style of Task Management: one white sheet; metric tabs + chart on top (like
+// /seo (docs/SEO.md), in the style of Task Management: one white sheet; metric tabs + chart on top (like
 // the deadline tabs); a toolbar with icon views, filters and search; Board columns of cards below. Read-only.
 
 type View = "plan" | "posts" | "search" | "runs";
@@ -37,6 +38,7 @@ export function ContentApp({ data }: { data: ContentData }) {
   const [view, setView] = useState<View>("plan");
   const [q, setQ] = useState("");
   const [category, setCategory] = useState("all");
+  const [openId, setOpenId] = useState<string | null>(null);
   useEffect(() => {
     try {
       const v = localStorage.getItem(LS_VIEW) as View | null;
@@ -74,10 +76,10 @@ export function ContentApp({ data }: { data: ContentData }) {
         <Box sx={{ display: "flex", alignItems: { xs: "flex-start", sm: "center" }, gap: 2, px: { xs: 2, sm: 3 }, pt: 2.5, pb: 0.5, flexWrap: "wrap" }}>
           <Box sx={{ flex: "1 1 260px", minWidth: 0 }}>
             <Typography component="h1" sx={{ fontSize: "1.5rem", color: "#1F1F1F" }}>
-              Content
+              SEO
             </Typography>
             <Typography sx={{ fontSize: "0.875rem", color: "#5F6368", mt: 0.25 }}>
-              Rencana konten blog ocraft.id dan hasilnya di Google Search &amp; Analytics.
+              Rencana artikel blog ocraft.id dan performanya di Google Search &amp; Analytics.
             </Typography>
           </Box>
           <Button component="a" href="https://ocraft.id/blog/" target="_blank" rel="noopener" variant="contained" disableElevation startIcon={<OpenInNewRounded />} sx={{ borderRadius: "9999px", flexShrink: 0 }}>
@@ -96,7 +98,14 @@ export function ContentApp({ data }: { data: ContentData }) {
           <span aria-hidden>·</span>
           <span>
             Terbit berikutnya <b style={{ fontWeight: 500, color: "#1F1F1F" }}>{fmtDate(next?.target_date ?? nextRun().toISOString())}</b>
-            {next ? `: ${next.title}` : ""}
+            {next && (
+              <>
+                {": "}
+                <Box component="button" type="button" onClick={() => setOpenId(next.id)} sx={{ p: 0, border: "none", bgcolor: "transparent", fontFamily: "inherit", fontSize: "inherit", color: "#0B57D0", cursor: "pointer", textAlign: "left", "&:hover": { textDecoration: "underline" } }}>
+                  {next.title}
+                </Box>
+              </>
+            )}
           </span>
           {snapshot && (
             <>
@@ -183,12 +192,22 @@ export function ContentApp({ data }: { data: ContentData }) {
 
         {/* View */}
         <motion.div key={view} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, ease: EASE_OUT }} style={{ flex: 1, minHeight: 0 }}>
-          {view === "plan" && <PlanBoard plan={shownPlan} posts={posts} />}
+          {view === "plan" && <PlanBoard plan={shownPlan} onOpen={setOpenId} />}
           {view === "posts" && <PostsGrid posts={shownPosts} gscPages={gsc.pages ?? []} gaPages={ga4.pages ?? []} />}
           {view === "search" && <SearchColumns opportunities={byKey(gsc.opportunities)} queries={byKey(gsc.queries)} pages={byKey(gsc.pages)} />}
           {view === "runs" && <RunsList runs={runs} />}
         </motion.div>
       </Box>
+
+      <PlanDialog
+        item={plan.find((p) => p.id === openId) ?? null}
+        plan={plan}
+        posts={posts}
+        searchRows={[...(gsc.opportunities ?? []), ...(gsc.queries ?? [])]}
+        pageRows={gsc.pages ?? []}
+        onOpen={setOpenId}
+        onClose={() => setOpenId(null)}
+      />
     </Box>
   );
 }

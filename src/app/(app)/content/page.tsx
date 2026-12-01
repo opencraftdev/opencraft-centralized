@@ -1,11 +1,6 @@
-import { createClient } from "@/lib/supabase/server";
-import { getContentData } from "@/features/content/queries";
-import { ContentApp } from "@/features/content/components/ContentApp";
+import { redirect } from "next/navigation";
 
-export const dynamic = "force-dynamic";
-
-export default async function ContentPage() {
-  const supabase = await createClient();
-  const data = await getContentData(supabase);
-  return <ContentApp data={data} />;
+// The page was renamed to SEO (docs/SEO.md); keep old links working.
+export default function ContentRedirect() {
+  redirect("/seo");
 }

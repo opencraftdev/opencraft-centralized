@@ -11,7 +11,6 @@ import SearchRounded from "@mui/icons-material/SearchRounded";
 import InventoryRounded from "@mui/icons-material/InventoryRounded";
 import EditNoteRounded from "@mui/icons-material/EditNoteRounded";
 import VisibilityRounded from "@mui/icons-material/VisibilityRounded";
-import OpenInNewRounded from "@mui/icons-material/OpenInNewRounded";
 import CheckCircleRounded from "@mui/icons-material/CheckCircleRounded";
 import ErrorRounded from "@mui/icons-material/ErrorRounded";
 import SyncRounded from "@mui/icons-material/SyncRounded";
@@ -61,13 +60,13 @@ function EmptyCol({ children }: { children: React.ReactNode }) {
 
 // ---------- Rencana: board ----------
 
-const PLAN_COLS: { value: PlanStatus; label: string; dot: string; empty: string }[] = [
+export const PLAN_COLS: { value: PlanStatus; label: string; dot: string; empty: string }[] = [
   { value: "planned", label: "Direncanakan", dot: "#BDC1C6", empty: "Belum ada rencana." },
   { value: "writing", label: "Sedang ditulis", dot: "#FDD663", empty: "Tidak ada yang sedang ditulis." },
   { value: "published", label: "Terbit", dot: "#81C995", empty: "Belum ada yang terbit." },
 ];
 
-const SOURCE: Record<PlanSource, { label: string; color: string; icon: React.ReactNode; help: string }> = {
+export const SOURCE: Record<PlanSource, { label: string; color: string; icon: React.ReactNode; help: string }> = {
   opportunity: { label: "Peluang", color: "#0B57D0", icon: <TrendingUpRounded sx={{ fontSize: 14 }} />, help: "Kata kunci yang sudah memunculkan ocraft.id di Google tapi rankingnya masih rendah" },
   query: { label: "Kata kunci", color: "#146C2E", icon: <SearchRounded sx={{ fontSize: 14 }} />, help: "Dari kata kunci yang orang cari sebelum masuk ke ocraft.id" },
   backlog: { label: "Backlog", color: "#80868B", icon: <InventoryRounded sx={{ fontSize: 14 }} />, help: "Dari daftar topik cadangan sesuai layanan OpenCraft" },
@@ -106,8 +105,7 @@ function TargetDate({ date, published }: { date: string | null; published: boole
   );
 }
 
-export function PlanBoard({ plan, posts }: { plan: PlanItem[]; posts: ContentPost[] }) {
-  const urlBySlug = new Map(posts.map((p) => [`post-${p.slug}`, p.url]));
+export function PlanBoard({ plan, onOpen }: { plan: PlanItem[]; onOpen: (id: string) => void }) {
   return (
     <LayoutGroup>
       <Box sx={{ display: "flex", gap: 1.5, p: { xs: 1.5, sm: 2 }, overflowX: "auto", alignItems: "flex-start" }}>
@@ -127,7 +125,7 @@ export function PlanBoard({ plan, posts }: { plan: PlanItem[]; posts: ContentPos
                       exit={{ opacity: 0, scale: 0.98, transition: { duration: 0.15 } }}
                       transition={{ layout: SPRING, default: { duration: 0.28, ease: EASE_OUT, delay: Math.min(i, 8) * 0.03 } }}
                     >
-                      <PlanCard item={p} url={urlBySlug.get(p.id)} />
+                      <PlanCard item={p} onOpen={() => onOpen(p.id)} />
                     </motion.div>
                   ))}
                 </AnimatePresence>
@@ -141,16 +139,12 @@ export function PlanBoard({ plan, posts }: { plan: PlanItem[]; posts: ContentPos
   );
 }
 
-function PlanCard({ item: p, url }: { item: PlanItem; url?: string }) {
-  const [open, setOpen] = useState(false);
+/** A plan card; click opens the detail dialog (PlanDialog). */
+function PlanCard({ item: p, onOpen }: { item: PlanItem; onOpen: () => void }) {
   const published = p.status === "published";
   const rationale = published ? "" : p.rationale;
   return (
-    <Box
-      component={url ? "a" : "button"}
-      {...(url ? { href: url, target: "_blank", rel: "noopener" } : { type: "button", onClick: () => setOpen((o) => !o), "aria-expanded": open })}
-      sx={CARD_SX}
-    >
+    <Box component="button" type="button" onClick={onOpen} aria-haspopup="dialog" sx={CARD_SX}>
       <Box sx={{ px: 1.5, pt: 1.25, pb: 1.25, display: "flex", flexDirection: "column", gap: 0.75, minWidth: 0 }}>
         <Box sx={{ display: "flex", alignItems: "center", gap: 0.75, minWidth: 0, minHeight: 16 }}>
           <Box component="span" sx={{ fontSize: "0.75rem", fontWeight: 500, color: "#5F6368", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 0 }}>
@@ -166,7 +160,10 @@ function PlanCard({ item: p, url }: { item: PlanItem; url?: string }) {
               fontSize: "0.8125rem",
               color: "#5F6368",
               lineHeight: 1.45,
-              ...(open ? {} : { display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }),
+              display: "-webkit-box",
+              WebkitLineClamp: 2,
+              WebkitBoxOrient: "vertical",
+              overflow: "hidden",
             }}
           >
             {rationale}
@@ -191,7 +188,6 @@ function PlanCard({ item: p, url }: { item: PlanItem; url?: string }) {
             </Box>
           </Tooltip>
         )}
-        {published && <OpenInNewRounded sx={{ fontSize: 14, color: "#80868B" }} />}
       </Box>
     </Box>
   );
