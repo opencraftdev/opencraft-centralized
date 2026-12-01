@@ -81,26 +81,10 @@ export type ContentData = {
   runs: BotRun[];
 };
 
-export const SOURCE_META: Record<PlanSource, { label: string; color: string; bg: string }> = {
-  opportunity: { label: "Peluang Google", color: "#0B57D0", bg: "#D3E3FD" },
-  query: { label: "Kata kunci", color: "#146C2E", bg: "#C4EED0" },
-  backlog: { label: "Backlog", color: "#444746", bg: "#E9EEF6" },
-  manual: { label: "Manual", color: "#7D5700", bg: "#FFE8B5" },
-};
 
-export const STATUS_META: Record<PlanStatus | BotRun["status"], { label: string; color: string; bg: string }> = {
-  planned: { label: "Direncanakan", color: "#444746", bg: "#E9EEF6" },
-  writing: { label: "Sedang ditulis", color: "#0B57D0", bg: "#D3E3FD" },
-  published: { label: "Terbit", color: "#146C2E", bg: "#C4EED0" },
-  skipped: { label: "Dilewati", color: "#5F6368", bg: "#F1F3F4" },
-  running: { label: "Berjalan", color: "#0B57D0", bg: "#D3E3FD" },
-  succeeded: { label: "Berhasil", color: "#146C2E", bg: "#C4EED0" },
-  failed: { label: "Gagal", color: "#B3261E", bg: "#F9DEDC" },
-};
 
 const nf = new Intl.NumberFormat("id-ID");
 export const fmtNum = (n: number | null | undefined) => (n == null ? "–" : nf.format(Math.round(n)));
-export const fmtPct = (n: number | null | undefined) => (n == null ? "–" : `${n.toLocaleString("id-ID", { maximumFractionDigits: 1 })}%`);
 export const fmtPos = (n: number | null | undefined) => (n == null ? "–" : n.toLocaleString("id-ID", { maximumFractionDigits: 1 }));
 export const fmtDate = (d: string | null | undefined, withYear = false) =>
   d
